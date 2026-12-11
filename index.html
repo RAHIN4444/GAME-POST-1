@@ -1,0 +1,2463 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>গেম পোস্ট</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Hind Siliguri & Inter for crisp Bengali & English typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Firebase v9+ Compat SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+
+  <style>
+    body {
+      font-family: 'Hind Siliguri', 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes eqBar {
+      0%, 100% { height: 6px; }
+      50% { height: 16px; }
+    }
+    .eq-1 { animation: eqBar 0.7s infinite ease-in-out; }
+    .eq-2 { animation: eqBar 0.5s infinite ease-in-out 0.15s; }
+    .eq-3 { animation: eqBar 0.8s infinite ease-in-out 0.3s; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col items-center">
+
+  <!-- Global Toast / Custom Alert Banner -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] w-[92%] max-w-md pointer-events-none flex flex-col gap-2"></div>
+
+  <!-- Hidden Audio Player for Admin Custom MP3 / Direct Link -->
+  <audio id="bg-audio-player" loop preload="auto" crossorigin="anonymous"></audio>
+
+  <!-- ==================== 1. BANNED SCREEN ==================== -->
+  <div id="banned-screen" class="hidden fixed inset-0 z-[90] bg-slate-950/95 flex items-center justify-center p-5">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-7 text-center border-2 border-red-600 shadow-2xl">
+      <div class="w-16 h-16 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto mb-4 text-3xl">
+        <i class="fa-solid fa-ban"></i>
+      </div>
+      <h2 class="text-2xl font-bold text-red-600 mb-2">আপনাকে ব্যান করা হয়েছে</h2>
+      <p class="text-sm text-slate-600 mb-6">নীতিমালা ভঙ্গ বা অ্যাডমিনের সিদ্ধান্তে আপনার এই অ্যাকাউন্টটি স্থায়ীভাবে নিষিদ্ধ করা হয়েছে। এই জিমেইল বা তথ্য দিয়ে আর লগইন করা যাবে না।</p>
+      <button onclick="logoutUser(true)" class="w-full py-3.5 rounded-2xl bg-red-600 hover:bg-red-700 text-white font-bold text-base shadow-lg transition">
+        লগ আউট করুন
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== 2. AUTHENTICATION / ONBOARDING SCREEN ==================== -->
+  <div id="auth-screen" class="hidden w-full min-h-screen bg-slate-900 flex flex-col justify-center items-center p-4">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="bg-slate-900 text-white px-6 py-6 text-center border-b border-slate-800">
+        <img id="auth-site-logo" src="https://placehold.co/96x96/2563eb/ffffff?text=GP" onerror="this.src='https://placehold.co/96x96/2563eb/ffffff?text=GP'" alt="Logo" class="w-16 h-16 rounded-2xl mx-auto object-cover border-2 border-blue-500 shadow-md mb-2" />
+        <h1 id="auth-site-name" class="text-2xl font-bold tracking-tight">গেম পোস্ট</h1>
+        <p class="text-xs text-blue-300 mt-1 font-medium">RAHIN আপনাদের জন্য এই ওয়েবসাইটটি তৈরি করেছে</p>
+      </div>
+
+      <div class="grid grid-cols-2 bg-slate-100 p-1.5 m-5 mb-0 rounded-2xl border border-slate-200">
+        <button id="tab-register-btn" onclick="switchAuthMode('register')" class="py-2.5 rounded-xl font-bold text-sm bg-blue-600 text-white shadow transition">
+          নতুন অ্যাকাউন্ট খুলুন
+        </button>
+        <button id="tab-login-btn" onclick="switchAuthMode('login')" class="py-2.5 rounded-xl font-bold text-sm text-slate-600 hover:text-slate-900 transition">
+          লগইন করুন
+        </button>
+      </div>
+
+      <form id="register-form" onsubmit="handleRegister(event)" class="p-6 space-y-4">
+        <div class="flex flex-col items-center">
+          <label for="reg-photo-input" class="cursor-pointer group relative">
+            <div class="w-24 h-24 rounded-full bg-slate-100 border-2 border-dashed border-blue-500 flex flex-col items-center justify-center overflow-hidden shadow-inner group-hover:bg-blue-50 transition">
+              <img id="reg-photo-preview" class="hidden w-full h-full object-cover" alt="Preview" />
+              <div id="reg-photo-placeholder" class="text-center p-2">
+                <i class="fa-solid fa-camera text-blue-600 text-xl mb-1"></i>
+                <span class="block text-[11px] font-semibold text-slate-600 leading-tight">গ্যালারি থেকে ফটো দিন</span>
+              </div>
+            </div>
+            <span class="absolute bottom-0 right-0 w-7 h-7 bg-blue-600 text-white rounded-full flex items-center justify-center text-xs border-2 border-white shadow">
+              <i class="fa-solid fa-plus"></i>
+            </span>
+          </label>
+          <input id="reg-photo-input" type="file" accept="image/*" class="hidden" onchange="previewRegPhoto(event)" />
+          <span class="text-xs text-slate-500 mt-1.5">* প্রোফাইল ফটো আপলোড করা আবশ্যক</span>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">আপনার নাম লিখুন</label>
+          <div class="relative">
+            <i class="fa-solid fa-user absolute left-3.5 top-3.5 text-slate-400 text-sm"></i>
+            <input id="reg-name" type="text" required placeholder="যেমন: রাইন" class="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white outline-none text-sm font-medium" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">আপনার জিমেইল (Gmail)</label>
+          <div class="relative">
+            <i class="fa-solid fa-envelope absolute left-3.5 top-3.5 text-slate-400 text-sm"></i>
+            <input id="reg-email" type="email" required placeholder="example@gmail.com" class="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white outline-none text-sm font-medium" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">পাসওয়ার্ড দিন (কমপক্ষে ৮ সংখ্যা/অক্ষর)</label>
+          <div class="relative">
+            <i class="fa-solid fa-lock absolute left-3.5 top-3.5 text-slate-400 text-sm"></i>
+            <input id="reg-password" type="password" required minlength="8" placeholder="••••••••" class="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white outline-none text-sm font-medium" />
+          </div>
+        </div>
+
+        <button id="reg-submit-btn" type="submit" class="w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-base shadow-lg shadow-blue-600/25 transition flex items-center justify-center gap-2">
+          <span>অ্যাকাউন্ট তৈরি ও লগইন করুন</span>
+          <i class="fa-solid fa-arrow-right"></i>
+        </button>
+      </form>
+
+      <form id="login-form" onsubmit="handleLogin(event)" class="hidden p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">আপনার জিমেইল (Gmail)</label>
+          <div class="relative">
+            <i class="fa-solid fa-envelope absolute left-3.5 top-3.5 text-slate-400 text-sm"></i>
+            <input id="login-email" type="email" required placeholder="example@gmail.com" class="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white outline-none text-sm font-medium" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">পাসওয়ার্ড দিন</label>
+          <div class="relative">
+            <i class="fa-solid fa-lock absolute left-3.5 top-3.5 text-slate-400 text-sm"></i>
+            <input id="login-password" type="password" required minlength="8" placeholder="••••••••" class="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white outline-none text-sm font-medium" />
+          </div>
+        </div>
+
+        <button id="login-submit-btn" type="submit" class="w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-base shadow-lg shadow-blue-600/25 transition flex items-center justify-center gap-2">
+          <span>লগইন করুন</span>
+          <i class="fa-solid fa-right-to-bracket"></i>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 3. MAIN APP SHELL ==================== -->
+  <div id="main-app" class="hidden w-full max-w-lg min-h-screen bg-slate-100 flex flex-col relative pb-24 shadow-xl border-x border-slate-200">
+
+    <!-- Top Sticky App Header -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-2.5 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <img id="header-site-logo" src="https://placehold.co/80x80/2563eb/ffffff?text=GP" onerror="this.src='https://placehold.co/80x80/2563eb/ffffff?text=GP'" alt="Logo" class="w-9 h-9 rounded-xl object-cover border border-slate-300 shadow-sm" />
+        <div>
+          <h1 id="header-site-name" class="text-lg font-bold text-slate-900 leading-none">গেম পোস্ট</h1>
+          <p class="text-[10px] text-blue-600 font-semibold mt-0.5">RAHIN আপনাদের জন্য এই ওয়েবসাইটটি তৈরি করেছে</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="dj-music-btn" onclick="toggleBackgroundMusic()" title="AI DJ মিউজিক চালু/বন্ধ" class="h-9 px-2.5 rounded-xl bg-slate-900 text-white flex items-center gap-1.5 text-xs font-semibold shadow-sm active:scale-95 transition">
+          <i id="dj-icon" class="fa-solid fa-music text-blue-400"></i>
+          <div id="dj-eq" class="hidden items-end gap-0.5 h-4">
+            <span class="w-0.5 bg-blue-400 rounded-full eq-1"></span>
+            <span class="w-0.5 bg-emerald-400 rounded-full eq-2"></span>
+            <span class="w-0.5 bg-blue-400 rounded-full eq-3"></span>
+          </div>
+          <span id="dj-label" class="text-[11px]">DJ</span>
+        </button>
+
+        <button onclick="openSearchModal()" aria-label="সার্চ করুন" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center border border-slate-200 active:scale-95 transition">
+          <i class="fa-solid fa-magnifying-glass text-sm"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== TAB 1: POSTS FEED ==================== -->
+    <main id="view-posts" class="flex-1 p-3 space-y-3.5">
+      <div onclick="openCreateModal('post')" class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm flex items-center gap-3 cursor-pointer hover:border-blue-400 transition">
+        <img id="quick-post-avatar" src="https://placehold.co/80x80/cbd5e1/334155?text=U" class="w-10 h-10 rounded-full object-cover border border-slate-300" />
+        <div class="flex-1 bg-slate-100 rounded-xl px-3.5 py-2.5 text-sm text-slate-500 font-medium">
+          আপনি কি পোস্ট বা অ্যাপ/ফাইল আপলোড করতে চান?
+        </div>
+        <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+          <i class="fa-solid fa-image"></i>
+        </div>
+      </div>
+
+      <div id="posts-feed-list" class="space-y-3.5">
+        <div class="bg-white rounded-2xl p-8 text-center text-slate-400 border border-slate-200">
+          <i class="fa-solid fa-spinner fa-spin text-2xl text-blue-600 mb-2"></i>
+          <p class="text-sm font-medium">পোস্ট লোড হচ্ছে...</p>
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== TAB 2: REELS FEED ==================== -->
+    <section id="view-reels" class="hidden flex-1 p-3 space-y-4">
+      <div class="flex items-center justify-between bg-white px-4 py-3 rounded-2xl border border-slate-200 shadow-sm">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">গেম পোস্ট রিলস</h2>
+          <p class="text-xs text-slate-500">ভিডিও এবং ফটো রিলস উপভোগ করুন</p>
+        </div>
+        <button onclick="openCreateModal('reel')" class="px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold flex items-center gap-1.5 shadow">
+          <i class="fa-solid fa-clapperboard"></i> রিলস দিন
+        </button>
+      </div>
+
+      <div id="reels-feed-list" class="space-y-4">
+        <div class="bg-white rounded-2xl p-8 text-center text-slate-400 border border-slate-200">
+          <p class="text-sm font-medium">রিলস লোড হচ্ছে...</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: MESSAGES ==================== -->
+    <section id="view-messages" class="hidden flex-1 flex flex-col h-[calc(100vh-132px)] p-3">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm flex-1 flex flex-col overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center">
+              <i class="fa-solid fa-comments"></i>
+            </div>
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">কমিউনিটি চ্যাট ও মেসেজ</h2>
+              <p class="text-[11px] text-emerald-600 font-semibold flex items-center gap-1">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span> সরাসরি লাইভ মেসেজিং
+              </p>
+            </div>
+          </div>
+          <span id="online-chat-count" class="text-xs font-bold bg-blue-100 text-blue-700 px-2.5 py-1 rounded-lg">লাইভ</span>
+        </div>
+
+        <div id="chat-messages-list" class="flex-1 overflow-y-auto p-3.5 space-y-3 bg-slate-50/60">
+          <p class="text-center text-xs text-slate-400 py-6">মেসেজ লোড হচ্ছে...</p>
+        </div>
+
+        <form onsubmit="sendChatMessage(event)" class="p-2.5 bg-white border-t border-slate-200 flex items-center gap-2">
+          <input id="chat-input" type="text" placeholder="মেসেজ লিখুন..." class="flex-1 bg-slate-100 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:border-blue-600 focus:bg-white" />
+          <button type="submit" class="w-10 h-10 rounded-xl bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center shadow active:scale-95 transition">
+            <i class="fa-solid fa-paper-plane text-sm"></i>
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: USER PROFILE ==================== -->
+    <section id="view-profile" class="hidden flex-1 p-3 space-y-3.5">
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="bg-slate-900 px-4 pt-4 pb-12 relative flex items-center justify-between">
+          <span class="text-[11px] font-semibold text-blue-300 bg-slate-800/90 px-3 py-1 rounded-full border border-slate-700">
+            RAHIN আপনাদের জন্য এই ওয়েবসাইটটি তৈরি করেছে
+          </span>
+          <button onclick="openSettingsModal()" aria-label="সেটিংস" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center border border-slate-700 transition">
+            <i class="fa-solid fa-gear"></i>
+          </button>
+        </div>
+
+        <div class="px-5 pb-5 -mt-10 text-center">
+          <div class="relative inline-block">
+            <img id="my-profile-photo" src="https://placehold.co/120x120/2563eb/ffffff?text=U" class="w-24 h-24 rounded-full object-cover border-4 border-white shadow-md mx-auto bg-slate-200" />
+            <span id="my-verified-badge" class="hidden absolute bottom-1 right-1 w-6 h-6 rounded-full bg-blue-600 text-white text-xs flex items-center justify-center border-2 border-white shadow" title="ভেরিফায়েড ব্যাজ">
+              <i class="fa-solid fa-check"></i>
+            </span>
+          </div>
+
+          <h2 id="my-profile-name" class="text-xl font-bold text-slate-900 mt-2 flex items-center justify-center gap-1.5 flex-wrap">
+            ব্যবহারকারী
+          </h2>
+          <div id="my-profile-badges" class="flex items-center justify-center gap-1.5 flex-wrap mt-1"></div>
+          <p id="my-profile-bio" class="text-xs text-slate-600 mt-1 max-w-xs mx-auto">গেম পোস্ট কমিউনিটির সদস্য</p>
+
+          <div id="my-warning-box" class="hidden mt-3.5 bg-white border-2 border-red-600 rounded-none px-4 py-3 text-left shadow-sm">
+            <div class="flex items-start gap-2">
+              <i class="fa-solid fa-triangle-exclamation text-red-600 mt-0.5"></i>
+              <div>
+                <p class="text-xs font-bold text-red-600 uppercase">অ্যাকাউন্ট ওয়ার্নিং:</p>
+                <p id="my-warning-text" class="text-sm font-bold text-red-600 mt-0.5"></p>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 mt-4 pt-4 border-t border-slate-100">
+            <div class="bg-slate-50 rounded-2xl p-2.5 border border-slate-200/70">
+              <p id="my-stat-likes" class="text-lg font-bold text-slate-900">0</p>
+              <p class="text-[11px] font-semibold text-slate-500">মোট লাইক</p>
+            </div>
+            <div class="bg-slate-50 rounded-2xl p-2.5 border border-slate-200/70">
+              <p id="my-stat-followers" class="text-lg font-bold text-slate-900">0</p>
+              <p class="text-[11px] font-semibold text-slate-500">ফলোয়ার</p>
+            </div>
+            <div class="bg-slate-50 rounded-2xl p-2.5 border border-slate-200/70">
+              <p id="my-stat-following" class="text-lg font-bold text-slate-900">0</p>
+              <p class="text-[11px] font-semibold text-slate-500">ফলোয়িং</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5 mt-4">
+            <button onclick="openEditProfileModal()" class="py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition">
+              <i class="fa-solid fa-pen-to-square"></i> প্রোফাইল এডিট করুন
+            </button>
+            <button onclick="logoutUser(false)" class="py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-red-50 text-slate-700 hover:text-red-600 border border-slate-300 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+              <i class="fa-solid fa-right-from-bracket"></i> লগ আউট
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm">
+        <h3 class="text-sm font-bold text-slate-900 mb-3 flex items-center gap-2">
+          <i class="fa-solid fa-layer-group text-blue-600"></i> আমার আপলোডসমূহ
+        </h3>
+        <div id="my-uploads-list" class="space-y-3">
+          <p class="text-xs text-slate-400 text-center py-4">আপনি এখনো কিছু আপলোড করেননি।</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== BOTTOM NAVIGATION BAR ==================== -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-lg bg-white border-t border-slate-200 px-2 py-1.5 z-40 shadow-[0_-4px_12px_rgba(0,0,0,0.05)]">
+      <div class="grid grid-cols-5 items-center text-center">
+        <button onclick="switchMainTab('posts')" id="nav-posts" class="nav-btn flex flex-col items-center justify-center py-1 text-blue-600">
+          <i class="fa-solid fa-house text-lg"></i>
+          <span class="text-[11px] font-bold mt-0.5">পোস্ট</span>
+        </button>
+
+        <button onclick="switchMainTab('reels')" id="nav-reels" class="nav-btn flex flex-col items-center justify-center py-1 text-slate-500 hover:text-slate-800">
+          <i class="fa-solid fa-clapperboard text-lg"></i>
+          <span class="text-[11px] font-bold mt-0.5">রিলস</span>
+        </button>
+
+        <div class="flex justify-center">
+          <button onclick="openCreateModal('post')" aria-label="তৈরি করুন" class="w-13 h-13 -mt-6 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-600/35 border-4 border-white flex items-center justify-center text-xl active:scale-95 transition p-3.5">
+            <i class="fa-solid fa-plus"></i>
+          </button>
+        </div>
+
+        <button onclick="switchMainTab('messages')" id="nav-messages" class="nav-btn flex flex-col items-center justify-center py-1 text-slate-500 hover:text-slate-800">
+          <i class="fa-solid fa-message text-lg"></i>
+          <span class="text-[11px] font-bold mt-0.5">মেসেজ</span>
+        </button>
+
+        <button onclick="switchMainTab('profile')" id="nav-profile" class="nav-btn flex flex-col items-center justify-center py-1 text-slate-500 hover:text-slate-800">
+          <i class="fa-solid fa-user text-lg"></i>
+          <span class="text-[11px] font-bold mt-0.5">প্রোফাইল</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- ==================== MODAL 1: CREATE POST / REELS (+) ==================== -->
+  <div id="create-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+        <h3 class="text-lg font-bold text-slate-900">নতুন কিছু আপলোড করুন</h3>
+        <button onclick="closeModal('create-modal')" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-2xl my-4 border border-slate-200">
+        <button id="create-tab-post" onclick="switchCreateType('post')" class="py-2 rounded-xl text-xs font-bold bg-blue-600 text-white shadow">
+          <i class="fa-solid fa-pen-nib mr-1"></i> পোস্ট করুন
+        </button>
+        <button id="create-tab-reel" onclick="switchCreateType('reel')" class="py-2 rounded-xl text-xs font-bold text-slate-600">
+          <i class="fa-solid fa-video mr-1"></i> রিলস আপলোড
+        </button>
+      </div>
+
+      <!-- POST FORM -->
+      <form id="create-post-form" onsubmit="submitNewPost(event)" class="space-y-3.5">
+        <p class="text-xs text-slate-600 bg-blue-50 border border-blue-200 rounded-xl p-2.5 font-medium">
+          ফাইল ম্যানেজার থেকে ফাইল নিতে পারেন অথবা সরাসরি ফাইলের লিঙ্ক দিতে পারেন।
+        </p>
+
+        <textarea id="post-text-input" rows="3" placeholder="আপনি কিছু লিখে দিন... (বিঃদ্রঃ ফ্রি ফায়ার নিয়ে কোনো খারাপ তথ্য দিলে অটো রিপোর্ট হবে)" class="w-full p-3.5 rounded-2xl bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white outline-none text-sm"></textarea>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <label class="cursor-pointer bg-slate-50 hover:bg-blue-50 border border-slate-300 rounded-2xl p-3 flex flex-col items-center justify-center text-center transition">
+            <i class="fa-solid fa-image text-blue-600 text-lg mb-1"></i>
+            <span class="text-xs font-bold text-slate-700">গ্যালারি ফটো</span>
+            <span class="text-[10px] text-slate-400">ঐচ্ছিক (সর্বোচ্চ ১ GB)</span>
+            <input id="post-image-input" type="file" accept="image/*" class="hidden" onchange="handlePostImageSelect(event)" />
+          </label>
+
+          <label class="cursor-pointer bg-slate-50 hover:bg-emerald-50 border border-slate-300 rounded-2xl p-3 flex flex-col items-center justify-center text-center transition">
+            <i class="fa-solid fa-folder-open text-emerald-600 text-lg mb-1"></i>
+            <span class="text-xs font-bold text-slate-700">ফাইল ম্যানেজার</span>
+            <span class="text-[10px] text-slate-400">অ্যাপ / ফাইল</span>
+            <input id="post-file-input" type="file" accept="*/*" class="hidden" onchange="handlePostFileSelect(event)" />
+          </label>
+        </div>
+
+        <!-- Direct File/App Link Input (Optional) -->
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">অথবা সরাসরি ফাইলের লিঙ্ক (Direct Link - ঐচ্ছিক)</label>
+          <input id="post-file-url-input" type="url" placeholder="https://example.com/file.apk" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white outline-none text-xs font-medium" />
+        </div>
+
+        <div id="post-image-preview-wrap" class="hidden relative rounded-2xl overflow-hidden border border-slate-200">
+          <img id="post-image-preview" class="w-full max-h-48 object-cover" />
+          <button type="button" onclick="clearPostImage()" class="absolute top-2 right-2 w-7 h-7 rounded-full bg-slate-900/80 text-white text-xs flex items-center justify-center">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <div id="post-file-preview-wrap" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 flex items-center justify-between">
+          <div class="flex items-center gap-2 overflow-hidden">
+            <i class="fa-brands fa-android text-emerald-600 text-lg"></i>
+            <span id="post-file-name" class="text-xs font-bold text-slate-800 truncate">app.apk</span>
+          </div>
+          <button type="button" onclick="clearPostFile()" class="text-red-500 text-xs font-bold px-2">বাতিল</button>
+        </div>
+
+        <button id="submit-post-btn" type="submit" class="w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-lg transition">
+          পোস্ট পাবলিশ করুন
+        </button>
+      </form>
+
+      <!-- REELS FORM -->
+      <form id="create-reel-form" onsubmit="submitNewReel(event)" class="hidden space-y-3.5">
+        <label class="cursor-pointer block bg-slate-50 hover:bg-blue-50 border-2 border-dashed border-blue-400 rounded-2xl p-6 text-center transition">
+          <i class="fa-solid fa-film text-3xl text-blue-600 mb-2"></i>
+          <p class="text-sm font-bold text-slate-800">ভিডিও বা ফটো সিলেক্ট করুন</p>
+          <p class="text-xs text-slate-500 mt-1">গ্যালারি থেকে রিলস ভিডিও অথবা ছবি দিন</p>
+          <input id="reel-media-input" type="file" accept="video/*,image/*" class="hidden" onchange="handleReelMediaSelect(event)" />
+        </label>
+
+        <div id="reel-media-status" class="hidden text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-center"></div>
+
+        <input id="reel-caption-input" type="text" placeholder="রিলস সম্পর্কে কিছু লিখুন..." class="w-full p-3.5 rounded-2xl bg-slate-50 border border-slate-300 focus:border-blue-600 outline-none text-sm" />
+
+        <button id="submit-reel-btn" type="submit" class="w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-lg transition">
+          রিলস পোস্ট করুন
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: COMMENTS DRAWER ==================== -->
+  <div id="comments-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl border border-slate-200 flex flex-col max-h-[82vh]">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+        <h3 class="text-base font-bold text-slate-900">কমেন্টসমূহ</h3>
+        <button onclick="closeModal('comments-modal')" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div id="comments-list" class="flex-1 overflow-y-auto py-3 space-y-2.5 min-h-[160px]">
+        <p class="text-xs text-slate-400 text-center py-6">কোনো কমেন্ট নেই। প্রথম কমেন্টটি করুন!</p>
+      </div>
+
+      <form onsubmit="submitComment(event)" class="pt-2.5 border-t border-slate-200 flex items-center gap-2">
+        <input id="comment-input" type="text" required placeholder="আপনার মতামত লিখুন..." class="flex-1 bg-slate-100 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:border-blue-600" />
+        <button type="submit" class="px-4 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold">পাঠান</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 3: USER SEARCH ==================== -->
+  <div id="search-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 flex items-start justify-center p-4 pt-12">
+    <div class="bg-white w-full max-w-md rounded-3xl p-5 shadow-2xl border border-slate-200 max-h-[82vh] flex flex-col">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+        <h3 class="text-base font-bold text-slate-900">ইউজার খুঁজুন</h3>
+        <button onclick="closeModal('search-modal')" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="mt-3 relative">
+        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3.5 text-slate-400 text-sm"></i>
+        <input id="user-search-input" type="text" oninput="filterUserSearch()" placeholder="নাম অথবা জিমেইল লিখুন..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-100 border border-slate-300 focus:border-blue-600 focus:bg-white outline-none text-sm" />
+      </div>
+
+      <div id="search-results-list" class="flex-1 overflow-y-auto mt-3 space-y-2">
+        <p class="text-xs text-slate-400 text-center py-6">সার্চ করতে নাম লিখুন...</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 4: PUBLIC USER PROFILE & REPORT ==================== -->
+  <div id="public-profile-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl overflow-hidden shadow-2xl border border-slate-200 max-h-[88vh] flex flex-col">
+      <div class="bg-slate-900 px-4 py-3 flex items-center justify-between text-white">
+        <span class="text-xs font-bold text-slate-300">প্রোফাইল তথ্য</span>
+        <div class="flex items-center gap-2">
+          <button id="public-report-trigger" onclick="openReportForm()" title="রিপোর্ট করুন" class="px-2.5 py-1 rounded-xl bg-red-600/20 border border-red-500 text-red-400 hover:bg-red-600 hover:text-white text-sm font-bold flex items-center gap-1 transition">
+            <span>⚠️</span> <span class="text-xs">রিপোর্ট</span>
+          </button>
+          <button onclick="closeModal('public-profile-modal')" class="w-8 h-8 rounded-full bg-slate-800 text-slate-300 flex items-center justify-center">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4">
+        <div class="text-center">
+          <img id="pub-photo" src="https://placehold.co/100x100" class="w-20 h-20 rounded-full object-cover border-4 border-slate-100 shadow mx-auto" />
+          <h3 id="pub-name" class="text-lg font-bold text-slate-900 mt-2 flex items-center justify-center gap-1.5 flex-wrap"></h3>
+          <div id="pub-badges" class="flex items-center justify-center gap-1.5 flex-wrap mt-1"></div>
+          <p id="pub-bio" class="text-xs text-slate-500 mt-1"></p>
+
+          <div id="pub-warning-box" class="hidden mt-3 bg-white border-2 border-red-600 rounded-none px-3 py-2 text-left">
+            <p id="pub-warning-text" class="text-xs font-bold text-red-600"></p>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 mt-4">
+            <div class="bg-slate-50 p-2 rounded-xl border border-slate-200">
+              <p id="pub-likes" class="text-base font-bold text-slate-900">0</p>
+              <p class="text-[10px] text-slate-500 font-semibold">লাইক</p>
+            </div>
+            <div class="bg-slate-50 p-2 rounded-xl border border-slate-200">
+              <p id="pub-followers" class="text-base font-bold text-slate-900">0</p>
+              <p class="text-[10px] text-slate-500 font-semibold">ফলোয়ার</p>
+            </div>
+            <div class="bg-slate-50 p-2 rounded-xl border border-slate-200">
+              <p id="pub-following" class="text-base font-bold text-slate-900">0</p>
+              <p class="text-[10px] text-slate-500 font-semibold">ফলোয়িং</p>
+            </div>
+          </div>
+
+          <button id="pub-follow-btn" onclick="toggleFollowPublicUser()" class="mt-4 w-full py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold shadow">
+            ফলো করুন
+          </button>
+        </div>
+
+        <form id="user-report-form" onsubmit="submitUserReport(event)" class="hidden bg-red-50 border border-red-200 rounded-2xl p-3.5 space-y-2.5">
+          <p class="text-xs font-bold text-red-700">⚠️ এই অ্যাকাউন্টের বিরুদ্ধে রিপোর্ট করুন:</p>
+          <select id="report-reason-select" class="w-full p-2.5 rounded-xl bg-white border border-red-300 text-xs font-semibold text-slate-800 outline-none">
+            <option value="ফ্রি ফায়ার নিয়ে খারাপ বা ভুয়া তথ্য">ফ্রি ফায়ার নিয়ে খারাপ বা ভুয়া তথ্য</option>
+            <option value="অশ্লীল বা ক্ষতিকর পোস্ট/ভিডিও">অশ্লীল বা ক্ষতিকর পোস্ট/ভিডিও</option>
+            <option value="ফেক অ্যাকাউন্ট বা প্রতারণা">ফেক অ্যাকাউন্ট বা প্রতারণা</option>
+            <option value="অন্যান্য নীতিমালা ভঙ্গ">অন্যান্য নীতিমালা ভঙ্গ</option>
+          </select>
+          <input id="report-details-input" type="text" placeholder="বিস্তারিত লিখুন (ঐচ্ছিক)..." class="w-full p-2.5 rounded-xl bg-white border border-red-300 text-xs outline-none" />
+          <button type="submit" class="w-full py-2 rounded-xl bg-red-600 text-white text-xs font-bold">অ্যাডমিনকে রিপোর্ট পাঠান</button>
+        </form>
+
+        <div>
+          <h4 class="text-xs font-bold text-slate-700 mb-2">তার পোস্ট ও ভিডিওসমূহ</h4>
+          <div id="pub-posts-list" class="space-y-2.5"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 5: EDIT PROFILE ==================== -->
+  <div id="edit-profile-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl p-5 shadow-2xl border border-slate-200">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+        <h3 class="text-base font-bold text-slate-900">প্রোফাইল আপডেট করুন</h3>
+        <button onclick="closeModal('edit-profile-modal')" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form onsubmit="saveProfileChanges(event)" class="mt-4 space-y-3.5">
+        <div class="flex flex-col items-center">
+          <label class="cursor-pointer relative">
+            <img id="edit-photo-preview" src="https://placehold.co/100x100" class="w-20 h-20 rounded-full object-cover border-2 border-blue-600" />
+            <span class="absolute bottom-0 right-0 w-7 h-7 rounded-full bg-blue-600 text-white text-xs flex items-center justify-center border-2 border-white">
+              <i class="fa-solid fa-camera"></i>
+            </span>
+            <input id="edit-photo-input" type="file" accept="image/*" class="hidden" onchange="previewEditPhoto(event)" />
+          </label>
+          <span class="text-[11px] text-slate-500 mt-1">ছবি পরিবর্তন করতে ট্যাপ করুন</span>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">নাম পরিবর্তন করুন</label>
+          <input id="edit-name-input" type="text" required class="w-full p-3 rounded-xl bg-slate-50 border border-slate-300 text-sm font-medium outline-none focus:border-blue-600" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">ডিসক্রিপশন / বায়ো পরিবর্তন করুন</label>
+          <textarea id="edit-bio-input" rows="2" class="w-full p-3 rounded-xl bg-slate-50 border border-slate-300 text-sm outline-none focus:border-blue-600"></textarea>
+        </div>
+
+        <button type="submit" class="w-full py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow">
+          পরিবর্তন সেভ করুন
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 6: SETTINGS & SECRET ADMIN TRIGGER ==================== -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl border border-slate-200">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+        <h3 class="text-base font-bold text-slate-900">সেটিংস</h3>
+        <button onclick="closeModal('settings-modal')" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="py-4 space-y-3">
+        <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-bold text-slate-800">অ্যাপ ভার্সন ও তথ্য</p>
+            <p class="text-[11px] text-slate-500">RAHIN আপনাদের জন্য এই ওয়েবসাইটটি তৈরি করেছে</p>
+          </div>
+          <button onclick="openAdminPasswordBox()" aria-label="System Info" class="w-7 h-7 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-600 flex items-center justify-center text-xs transition">
+            <i class="fa-solid fa-circle-dot"></i>
+          </button>
+        </div>
+
+        <form id="admin-pass-form" onsubmit="verifyAdminPassword(event)" class="hidden bg-slate-900 text-white rounded-2xl p-4 space-y-3">
+          <label class="block text-xs font-bold text-blue-300">৫ অক্ষরের সিকিউরিটি কোড দিন:</label>
+          <input id="admin-pass-input" type="password" maxlength="5" placeholder="•••••" class="w-full p-2.5 rounded-xl bg-slate-800 border border-slate-700 text-center text-base font-bold tracking-widest uppercase outline-none focus:border-blue-500" />
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">
+            প্রবেশ করুন
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 7: FULL REAL-TIME ADMIN PANEL ==================== -->
+  <div id="admin-panel-modal" class="hidden fixed inset-0 z-[70] bg-slate-950/90 flex items-center justify-center p-2 sm:p-4">
+    <div class="bg-white w-full max-w-2xl rounded-3xl shadow-2xl border border-slate-200 flex flex-col max-h-[92vh] overflow-hidden">
+      <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center font-bold">
+            <i class="fa-solid fa-shield-halved"></i>
+          </div>
+          <div>
+            <h2 class="text-base font-bold">অ্যাডমিন কন্ট্রোল প্যানেল</h2>
+            <p class="text-[11px] text-blue-300">রিয়েল-টাইম নিয়ন্ত্রণ ব্যবস্থা</p>
+          </div>
+        </div>
+        <button onclick="closeModal('admin-panel-modal')" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-red-600 text-white flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-3 bg-slate-100 p-1.5 border-b border-slate-200 gap-1">
+        <button id="adm-tab-users" onclick="switchAdminTab('users')" class="py-2 rounded-xl text-xs font-bold bg-blue-600 text-white shadow">
+          <i class="fa-solid fa-users mr-1"></i> ইউজার ম্যানেজমেন্ট
+        </button>
+        <button id="adm-tab-reports" onclick="switchAdminTab('reports')" class="py-2 rounded-xl text-xs font-bold text-slate-600">
+          <i class="fa-solid fa-triangle-exclamation mr-1"></i> রিপোর্টসমূহ (<span id="adm-report-count">0</span>)
+        </button>
+        <button id="adm-tab-customize" onclick="switchAdminTab('customize')" class="py-2 rounded-xl text-xs font-bold text-slate-600">
+          <i class="fa-solid fa-sliders mr-1"></i> এডিট ও মিউজিক
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4 space-y-4">
+
+        <!-- ADMIN SECTION 1: USERS MANAGEMENT -->
+        <div id="adm-sec-users" class="space-y-3">
+          <div class="relative">
+            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-slate-400 text-xs"></i>
+            <input id="adm-user-search" type="text" oninput="renderAdminUsers()" placeholder="ইউজার নাম লিখে সার্চ করুন..." class="w-full pl-9 pr-4 py-2.5 rounded-xl bg-slate-100 border border-slate-300 text-xs font-medium outline-none focus:border-blue-600 focus:bg-white" />
+          </div>
+
+          <div id="adm-users-list" class="space-y-3">
+            <p class="text-xs text-center text-slate-400 py-6">ইউজার তালিকা লোড হচ্ছে...</p>
+          </div>
+        </div>
+
+        <!-- ADMIN SECTION 2: REPORTS -->
+        <div id="adm-sec-reports" class="hidden space-y-3">
+          <div id="adm-reports-list" class="space-y-2.5">
+            <p class="text-xs text-center text-slate-400 py-6">কোনো রিপোর্ট নেই।</p>
+          </div>
+        </div>
+
+        <!-- ADMIN SECTION 3: CUSTOMIZE SITE NAME, LOGO & DJ SONG (FILE + DIRECT LINK) -->
+        <div id="adm-sec-customize" class="hidden space-y-4">
+          <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
+            <h3 class="text-sm font-bold text-slate-900">ওয়েবসাইটের নাম ও লোগো পরিবর্তন</h3>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">ওয়েবসাইটের নাম (Name)</label>
+              <input id="adm-site-name-input" type="text" placeholder="গেম পোস্ট" class="w-full p-2.5 rounded-xl bg-white border border-slate-300 text-sm font-semibold" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">নতুন লোগো আপলোড করুন</label>
+              <input id="adm-site-logo-input" type="file" accept="image/*" onchange="handleAdminLogoSelect(event)" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-blue-600 file:text-white" />
+            </div>
+
+            <button onclick="saveSiteBranding()" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow">
+              নাম ও লোগো আপডেট করুন
+            </button>
+          </div>
+
+          <!-- Background Song (MP3 File OR Direct Link) -->
+          <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
+            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-headphones text-blue-600"></i> ব্যাকগ্রাউন্ড সং (MP3 ফাইল বা Direct Link)
+            </h3>
+            <p class="text-xs text-slate-500">ফাইল ম্যানেজার থেকে MP3 নিতে পারেন অথবা যেকোনো Direct Audio/MP3 লিঙ্ক বসিয়ে সেভ করতে পারেন।</p>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">১. ফাইল ম্যানেজার থেকে মিউজিক ফাইল সিলেক্ট করুন</label>
+              <input id="adm-song-input" type="file" accept="audio/*" onchange="handleAdminSongUpload(event)" class="w-full text-xs text-slate-600 file:mr-3 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs font-bold file:bg-slate-900 file:text-white cursor-pointer" />
+            </div>
+
+            <div class="pt-1 border-t border-slate-200 space-y-2">
+              <label class="block text-xs font-bold text-slate-700">২. অথবা সরাসরি মিউজিকের লিঙ্ক (Direct MP3/Audio URL) দিন</label>
+              <div class="flex gap-2">
+                <input id="adm-song-url-input" type="url" placeholder="https://example.com/song.mp3" class="flex-1 p-2.5 rounded-xl bg-white border border-slate-300 text-xs font-medium outline-none focus:border-blue-600" />
+                <button type="button" onclick="saveAdminSongUrl()" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shrink-0">
+                  লিঙ্ক সেভ
+                </button>
+              </div>
+            </div>
+
+            <div id="adm-song-status" class="text-xs font-semibold text-emerald-700"></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== JAVASCRIPT APPLICATION LOGIC ==================== -->
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyBF-ETMzqnRKNMhtBtDNLfi4luIiOANc9k",
+      authDomain: "bd-soop.firebaseapp.com",
+      projectId: "bd-soop",
+      storageBucket: "bd-soop.firebasestorage.app",
+      messagingSenderId: "815731916859",
+      appId: "1:815731916859:web:469bd95074b13959d79c1e"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+    const storage = firebase.storage();
+
+    const MAX_FILE_SIZE_BYTES = 1024 * 1024 * 1024;
+
+    let currentUser = null;
+    let currentUserData = null;
+    let allUsersCache = [];
+    let allPostsCache = [];
+    let allReelsCache = [];
+    let allReportsCache = [];
+    let siteConfig = {
+      siteName: "গেম পোস্ট",
+      siteLogo: "https://placehold.co/96x96/2563eb/ffffff?text=GP",
+      musicUrl: ""
+    };
+
+    let regPhotoBase64 = "";
+    let editPhotoBase64 = "";
+    let postImageBase64 = "";
+    let postFileObj = null;
+    let reelMediaFile = null;
+    let activeCommentTarget = { collection: "posts", docId: null };
+    let activePublicUserId = null;
+    let adminLogoBase64 = "";
+
+    const FF_BAD_KEYWORDS = [
+      "free fire hack", "ff hack", "freefire hack", "ff cheat", "id hack",
+      "free fire খারাপ", "ফ্রি ফায়ার খারাপ", "ফ্রি ফায়ার হ্যাক", "ফ্রি ফায়ার বাজে",
+      "ফ্রি ফায়ার নষ্ট", "free fire ban", "free fire scam", "ফ্রি ফায়ার স্ক্যাম",
+      "ff mod menu", "auto headshot hack", "ফ্রি ফায়ার চিট"
+    ];
+
+    function renderUserBadgesHTML(userObj, compact = false) {
+      if (!userObj) return "";
+      const badges = [];
+      const role = userObj.badgeRole || "";
+      const isVerified = userObj.verified === true || (userObj.followersCount || 0) >= 10000;
+
+      if (role === "owner") {
+        badges.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white shadow-xs"><i class="fa-solid fa-crown"></i> Owner</span>`);
+      } else if (role === "admin") {
+        badges.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-600 text-white shadow-xs"><i class="fa-solid fa-shield-halved"></i> Admin</span>`);
+      } else if (role === "user" || isVerified) {
+        badges.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-600 text-white shadow-xs"><i class="fa-solid fa-circle-check"></i> ${role === "user" ? "User" : "Verified"}</span>`);
+      }
+
+      if (userObj.customBadge && userObj.customBadge.trim()) {
+        badges.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white shadow-xs"><i class="fa-solid fa-award"></i> ${escapeHTML(userObj.customBadge.trim())}</span>`);
+      }
+
+      return compact ? badges.join(" ") : badges.join("");
+    }
+
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      const toast = document.createElement("div");
+      const colors = {
+        info: "bg-slate-900 text-white border-slate-700",
+        success: "bg-emerald-600 text-white border-emerald-500",
+        error: "bg-red-600 text-white border-red-500",
+        warning: "bg-amber-600 text-white border-amber-500"
+      };
+      toast.className = `${colors[type] || colors.info} px-4 py-3 rounded-2xl shadow-xl border text-xs font-bold flex items-center justify-between gap-2 transition-all duration-300 pointer-events-auto`;
+      toast.innerHTML = `<span>${message}</span><button onclick="this.parentElement.remove()" class="opacity-80 hover:opacity-100"><i class="fa-solid fa-xmark"></i></button>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        if (toast.parentElement) toast.remove();
+      }, 4500);
+    }
+
+    function compressImageToDataURL(file, maxWidth = 650, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement("canvas");
+            let width = img.width;
+            let height = img.height;
+            if (width > maxWidth) {
+              height = Math.round((height * maxWidth) / width);
+              width = maxWidth;
+            }
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // ==================== BACKGROUND AI DJ MUSIC ENGINE ====================
+    let isMusicPlaying = false;
+    let audioCtx = null;
+    let synthInterval = null;
+
+    function startSynthDJLoop() {
+      if (synthInterval) return;
+      try {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!audioCtx) audioCtx = new AudioContext();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+
+        const notes = [130.81, 164.81, 196.00, 246.94, 261.63, 196.00, 164.81, 146.83];
+        let step = 0;
+
+        synthInterval = setInterval(() => {
+          if (!isMusicPlaying || siteConfig.musicUrl) return;
+          const now = audioCtx.currentTime;
+
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = step % 2 === 0 ? "triangle" : "sine";
+          osc.frequency.setValueAtTime(notes[step % notes.length], now);
+
+          gain.gain.setValueAtTime(0.05, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.29);
+
+          if (step % 2 === 0) {
+            const kick = audioCtx.createOscillator();
+            const kGain = audioCtx.createGain();
+            kick.type = "sine";
+            kick.frequency.setValueAtTime(110, now);
+            kick.frequency.exponentialRampToValueAtTime(38, now + 0.14);
+            kGain.gain.setValueAtTime(0.09, now);
+            kGain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+            kick.connect(kGain);
+            kGain.connect(audioCtx.destination);
+            kick.start(now);
+            kick.stop(now + 0.16);
+          }
+
+          step++;
+        }, 320);
+      } catch (err) {
+        console.warn("AudioContext init skipped:", err);
+      }
+    }
+
+    function stopSynthDJLoop() {
+      if (synthInterval) {
+        clearInterval(synthInterval);
+        synthInterval = null;
+      }
+    }
+
+    function updateMusicUI(playing) {
+      const eq = document.getElementById("dj-eq");
+      const icon = document.getElementById("dj-icon");
+      if (playing) {
+        eq.classList.remove("hidden");
+        eq.classList.add("flex");
+        icon.classList.add("hidden");
+      } else {
+        eq.classList.add("hidden");
+        eq.classList.remove("flex");
+        icon.classList.remove("hidden");
+      }
+    }
+
+    function playCustomOrSynthAudio() {
+      const audioEl = document.getElementById("bg-audio-player");
+      if (siteConfig.musicUrl) {
+        stopSynthDJLoop();
+        if (audioEl.src !== siteConfig.musicUrl) {
+          audioEl.src = siteConfig.musicUrl;
+        }
+        audioEl.play().catch((err) => {
+          console.warn("Custom audio playback fallback:", err);
+          startSynthDJLoop();
+        });
+      } else {
+        audioEl.pause();
+        startSynthDJLoop();
+      }
+    }
+
+    function toggleBackgroundMusic() {
+      const audioEl = document.getElementById("bg-audio-player");
+      isMusicPlaying = !isMusicPlaying;
+
+      if (isMusicPlaying) {
+        playCustomOrSynthAudio();
+        updateMusicUI(true);
+        showToast("ব্যাকগ্রাউন্ড মিউজিক চালু হয়েছে", "info");
+      } else {
+        audioEl.pause();
+        stopSynthDJLoop();
+        updateMusicUI(false);
+        showToast("মিউজিক মিউট করা হয়েছে", "info");
+      }
+    }
+
+    document.addEventListener("pointerdown", function initAutoMusicOnce() {
+      if (!isMusicPlaying && currentUser) {
+        isMusicPlaying = true;
+        playCustomOrSynthAudio();
+        updateMusicUI(true);
+      }
+      document.removeEventListener("pointerdown", initAutoMusicOnce);
+    }, { once: true });
+
+    // ==================== REAL-TIME SITE BRANDING & CONFIG ====================
+    function listenToSiteConfig() {
+      db.collection("settings").doc("siteConfig").onSnapshot((doc) => {
+        if (doc.exists) {
+          const data = doc.data();
+          siteConfig.siteName = data.siteName || "গেম পোস্ট";
+          siteConfig.siteLogo = data.siteLogo || "https://placehold.co/96x96/2563eb/ffffff?text=GP";
+          const prevMusic = siteConfig.musicUrl;
+          siteConfig.musicUrl = data.musicUrl || "";
+
+          document.title = siteConfig.siteName;
+          document.getElementById("auth-site-name").textContent = siteConfig.siteName;
+          document.getElementById("header-site-name").textContent = siteConfig.siteName;
+          document.getElementById("auth-site-logo").src = siteConfig.siteLogo;
+          document.getElementById("header-site-logo").src = siteConfig.siteLogo;
+          document.getElementById("adm-site-name-input").value = siteConfig.siteName;
+
+          const urlInput = document.getElementById("adm-song-url-input");
+          if (urlInput && siteConfig.musicUrl && !siteConfig.musicUrl.startsWith("data:") && !siteConfig.musicUrl.startsWith("blob:")) {
+            urlInput.value = siteConfig.musicUrl;
+          }
+
+          if (isMusicPlaying && siteConfig.musicUrl && siteConfig.musicUrl !== prevMusic) {
+            playCustomOrSynthAudio();
+          }
+        }
+      });
+    }
+
+    // ==================== AUTHENTICATION & PERSISTENCE ====================
+    function switchAuthMode(mode) {
+      const regForm = document.getElementById("register-form");
+      const logForm = document.getElementById("login-form");
+      const regBtn = document.getElementById("tab-register-btn");
+      const logBtn = document.getElementById("tab-login-btn");
+
+      if (mode === "register") {
+        regForm.classList.remove("hidden");
+        logForm.classList.add("hidden");
+        regBtn.className = "py-2.5 rounded-xl font-bold text-sm bg-blue-600 text-white shadow transition";
+        logBtn.className = "py-2.5 rounded-xl font-bold text-sm text-slate-600 hover:text-slate-900 transition";
+      } else {
+        regForm.classList.add("hidden");
+        logForm.classList.remove("hidden");
+        logBtn.className = "py-2.5 rounded-xl font-bold text-sm bg-blue-600 text-white shadow transition";
+        regBtn.className = "py-2.5 rounded-xl font-bold text-sm text-slate-600 hover:text-slate-900 transition";
+      }
+    }
+
+    async function previewRegPhoto(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      if (file.size > MAX_FILE_SIZE_BYTES) {
+        showToast("ফাইল সাইজ ১ জিবির বেশি হতে পারবে না!", "error");
+        event.target.value = "";
+        return;
+      }
+      try {
+        regPhotoBase64 = await compressImageToDataURL(file, 320, 0.78);
+        const preview = document.getElementById("reg-photo-preview");
+        const placeholder = document.getElementById("reg-photo-placeholder");
+        preview.src = regPhotoBase64;
+        preview.classList.remove("hidden");
+        placeholder.classList.add("hidden");
+      } catch (err) {
+        showToast("ছবি প্রসেস করতে সমস্যা হয়েছে", "error");
+      }
+    }
+
+    async function handleRegister(event) {
+      event.preventDefault();
+      if (!regPhotoBase64) {
+        showToast("অনুগ্রহ করে গ্যালারি থেকে একটি প্রোফাইল ফটো আপলোড করুন!", "warning");
+        return;
+      }
+
+      const name = document.getElementById("reg-name").value.trim();
+      const email = document.getElementById("reg-email").value.trim().toLowerCase();
+      const password = document.getElementById("reg-password").value;
+
+      if (password.length < 8) {
+        showToast("পাসওয়ার্ড কমপক্ষে ৮ সংখ্যা বা অক্ষরের হতে হবে!", "warning");
+        return;
+      }
+
+      const btn = document.getElementById("reg-submit-btn");
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> অপেক্ষা করুন...`;
+
+      try {
+        const bannedCheck = await db.collection("users").where("email", "==", email).where("banned", "==", true).get();
+        if (!bannedCheck.empty) {
+          showToast("এই জিমেইলটি ব্যান করা হয়েছে! নতুন অ্যাকাউন্ট খোলা যাবে না।", "error");
+          btn.disabled = false;
+          btn.innerHTML = `<span>অ্যাকাউন্ট তৈরি ও লগইন করুন</span><i class="fa-solid fa-arrow-right"></i>`;
+          return;
+        }
+
+        await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+        const cred = await auth.createUserWithEmailAndPassword(email, password);
+        const uid = cred.user.uid;
+
+        const userProfile = {
+          uid: uid,
+          name: name,
+          email: email,
+          photo: regPhotoBase64,
+          bio: "গেম পোস্ট কমিউনিটির সদস্য",
+          likesCount: 0,
+          followers: [],
+          following: [],
+          followersCount: 0,
+          followingCount: 0,
+          verified: false,
+          badgeRole: "",
+          customBadge: "",
+          banned: false,
+          warningText: "",
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        };
+
+        await db.collection("users").doc(uid).set(userProfile);
+        localStorage.setItem("gp_logged_uid", uid);
+        showToast("সফলভাবে অ্যাকাউন্ট তৈরি হয়েছে!", "success");
+      } catch (error) {
+        let msg = "রেজিস্ট্রেশন ব্যর্থ হয়েছে: " + error.message;
+        if (error.code === "auth/email-already-in-use") {
+          msg = "এই জিমেইল দিয়ে ইতিমধ্যে অ্যাকাউন্ট খোলা আছে। লগইন ট্যাবে গিয়ে লগইন করুন।";
+        }
+        showToast(msg, "error");
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<span>অ্যাকাউন্ট তৈরি ও লগইন করুন</span><i class="fa-solid fa-arrow-right"></i>`;
+      }
+    }
+
+    async function handleLogin(event) {
+      event.preventDefault();
+      const email = document.getElementById("login-email").value.trim().toLowerCase();
+      const password = document.getElementById("login-password").value;
+
+      if (password.length < 8) {
+        showToast("পাসওয়ার্ড কমপক্ষে ৮ সংখ্যা বা অক্ষরের হতে হবে!", "warning");
+        return;
+      }
+
+      const btn = document.getElementById("login-submit-btn");
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> লগইন হচ্ছে...`;
+
+      try {
+        const bannedCheck = await db.collection("users").where("email", "==", email).where("banned", "==", true).get();
+        if (!bannedCheck.empty) {
+          showToast("আপনাকে ব্যান করা হয়েছে! এই জিমেইল দিয়ে লগইন করা যাবে না।", "error");
+          btn.disabled = false;
+          btn.innerHTML = `<span>লগইন করুন</span><i class="fa-solid fa-right-to-bracket"></i>`;
+          return;
+        }
+
+        await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+        const cred = await auth.signInWithEmailAndPassword(email, password);
+        localStorage.setItem("gp_logged_uid", cred.user.uid);
+        showToast("স্বাগতম! লগইন সফল হয়েছে।", "success");
+      } catch (error) {
+        showToast("জিমেইল অথবা পাসওয়ার্ড সঠিক নয়!", "error");
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<span>লগইন করুন</span><i class="fa-solid fa-right-to-bracket"></i>`;
+      }
+    }
+
+    async function logoutUser(fromBan = false) {
+      try {
+        await auth.signOut();
+        localStorage.removeItem("gp_logged_uid");
+        currentUser = null;
+        currentUserData = null;
+        document.getElementById("banned-screen").classList.add("hidden");
+        document.getElementById("main-app").classList.add("hidden");
+        document.getElementById("auth-screen").classList.remove("hidden");
+        if (fromBan) {
+          switchAuthMode("register");
+          showToast("নতুন জিমেইল দিয়ে অ্যাকাউন্ট খুলুন", "info");
+        } else {
+          showToast("সফলভাবে লগআউট হয়েছে", "info");
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    let userDocUnsubscribe = null;
+    auth.onAuthStateChanged((user) => {
+      if (user) {
+        currentUser = user;
+        localStorage.setItem("gp_logged_uid", user.uid);
+
+        if (userDocUnsubscribe) userDocUnsubscribe();
+        userDocUnsubscribe = db.collection("users").doc(user.uid).onSnapshot((doc) => {
+          if (!doc.exists) {
+            logoutUser(true);
+            showToast("অ্যাডমিন আপনার অ্যাকাউন্টটি ডিলিট করে দিয়েছেন।", "error");
+            return;
+          }
+
+          currentUserData = { id: doc.id, ...doc.data() };
+
+          if (currentUserData.banned === true) {
+            document.getElementById("auth-screen").classList.add("hidden");
+            document.getElementById("main-app").classList.add("hidden");
+            document.getElementById("banned-screen").classList.remove("hidden");
+            return;
+          }
+
+          document.getElementById("banned-screen").classList.add("hidden");
+          document.getElementById("auth-screen").classList.add("hidden");
+          document.getElementById("main-app").classList.remove("hidden");
+
+          renderMyProfileUI();
+        });
+
+        startRealtimeFeeds();
+      } else {
+        currentUser = null;
+        document.getElementById("main-app").classList.add("hidden");
+        document.getElementById("banned-screen").classList.add("hidden");
+        document.getElementById("auth-screen").classList.remove("hidden");
+      }
+    });
+
+    function switchMainTab(tabName) {
+      const views = ["posts", "reels", "messages", "profile"];
+      views.forEach((v) => {
+        document.getElementById(`view-${v}`).classList.add("hidden");
+        const navBtn = document.getElementById(`nav-${v}`);
+        navBtn.classList.remove("text-blue-600");
+        navBtn.classList.add("text-slate-500");
+      });
+
+      document.getElementById(`view-${tabName}`).classList.remove("hidden");
+      const activeBtn = document.getElementById(`nav-${tabName}`);
+      activeBtn.classList.remove("text-slate-500");
+      activeBtn.classList.add("text-blue-600");
+
+      if (tabName === "messages") {
+        const chatBox = document.getElementById("chat-messages-list");
+        chatBox.scrollTop = chatBox.scrollHeight;
+      }
+    }
+
+    let feedsInitialized = false;
+    function startRealtimeFeeds() {
+      if (feedsInitialized) return;
+      feedsInitialized = true;
+
+      db.collection("users").onSnapshot((snap) => {
+        allUsersCache = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        renderAdminUsers();
+        renderPostsFeed();
+        renderReelsFeed();
+      });
+
+      db.collection("posts").orderBy("createdAt", "desc").onSnapshot((snap) => {
+        allPostsCache = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        renderPostsFeed();
+        renderMyUploads();
+      }, () => {
+        db.collection("posts").onSnapshot((snap) => {
+          allPostsCache = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          renderPostsFeed();
+          renderMyUploads();
+        });
+      });
+
+      db.collection("reels").orderBy("createdAt", "desc").onSnapshot((snap) => {
+        allReelsCache = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        renderReelsFeed();
+        renderMyUploads();
+      }, () => {
+        db.collection("reels").onSnapshot((snap) => {
+          allReelsCache = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          renderReelsFeed();
+          renderMyUploads();
+        });
+      });
+
+      db.collection("messages").orderBy("createdAt", "asc").limitToLast(60).onSnapshot((snap) => {
+        const list = document.getElementById("chat-messages-list");
+        if (snap.empty) {
+          list.innerHTML = `<p class="text-center text-xs text-slate-400 py-8">কমিউনিটি চ্যাটে স্বাগতম! প্রথম মেসেজ পাঠান।</p>`;
+          return;
+        }
+        list.innerHTML = snap.docs.map((doc) => {
+          const m = doc.data();
+          const isMe = currentUser && m.senderId === currentUser.uid;
+          const senderInfo = allUsersCache.find((u) => u.id === m.senderId);
+          const badgeHtml = senderInfo ? renderUserBadgesHTML(senderInfo, true) : "";
+
+          return `
+            <div class="flex items-end gap-2 ${isMe ? "flex-row-reverse" : ""}">
+              <img src="${m.senderPhoto || 'https://placehold.co/60x60'}" onclick="openPublicProfile('${m.senderId}')" class="w-7 h-7 rounded-full object-cover cursor-pointer border border-slate-300 shrink-0" />
+              <div class="max-w-[75%] ${isMe ? "bg-blue-600 text-white rounded-2xl rounded-br-xs" : "bg-white text-slate-800 border border-slate-200 rounded-2xl rounded-bl-xs"} px-3.5 py-2 shadow-xs">
+                <div class="flex items-center justify-between gap-2 mb-0.5">
+                  <p class="text-[10px] font-bold ${isMe ? "text-blue-200" : "text-blue-600"} flex items-center gap-1 flex-wrap">
+                    <span>${escapeHTML(m.senderName || "ইউজার")}</span>
+                    ${badgeHtml}
+                  </p>
+                  ${isMe ? `
+                    <button onclick="deleteOwnChatMessage('${doc.id}')" title="মেসেজ ডিলিট করুন" class="text-[10px] text-blue-200 hover:text-red-200 ml-1 transition">
+                      <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                  ` : ""}
+                </div>
+                <p class="text-xs leading-relaxed break-words">${escapeHTML(m.text)}</p>
+              </div>
+            </div>
+          `;
+        }).join("");
+        list.scrollTop = list.scrollHeight;
+      });
+
+      db.collection("reports").orderBy("createdAt", "desc").onSnapshot((snap) => {
+        allReportsCache = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        document.getElementById("adm-report-count").textContent = allReportsCache.length;
+        renderAdminReports();
+      }, () => {
+        db.collection("reports").onSnapshot((snap) => {
+          allReportsCache = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          document.getElementById("adm-report-count").textContent = allReportsCache.length;
+          renderAdminReports();
+        });
+      });
+    }
+
+    async function deleteOwnChatMessage(messageId) {
+      if (!currentUser) return;
+      try {
+        const docRef = db.collection("messages").doc(messageId);
+        const docSnap = await docRef.get();
+        if (docSnap.exists && docSnap.data().senderId === currentUser.uid) {
+          await docRef.delete();
+          showToast("আপনার মেসেজটি ডিলিট করা হয়েছে", "info");
+        } else {
+          showToast("আপনি শুধু নিজের মেসেজ ডিলিট করতে পারবেন!", "error");
+        }
+      } catch (err) {
+        showToast("মেসেজ ডিলিট করতে সমস্যা হয়েছে", "error");
+      }
+    }
+
+    // ==================== CREATE POST & REELS (+) ====================
+    function openCreateModal(type = "post") {
+      document.getElementById("create-modal").classList.remove("hidden");
+      switchCreateType(type);
+    }
+
+    function switchCreateType(type) {
+      const postForm = document.getElementById("create-post-form");
+      const reelForm = document.getElementById("create-reel-form");
+      const tabPost = document.getElementById("create-tab-post");
+      const tabReel = document.getElementById("create-tab-reel");
+
+      if (type === "post") {
+        postForm.classList.remove("hidden");
+        reelForm.classList.add("hidden");
+        tabPost.className = "py-2 rounded-xl text-xs font-bold bg-blue-600 text-white shadow";
+        tabReel.className = "py-2 rounded-xl text-xs font-bold text-slate-600";
+      } else {
+        postForm.classList.add("hidden");
+        reelForm.classList.remove("hidden");
+        tabReel.className = "py-2 rounded-xl text-xs font-bold bg-blue-600 text-white shadow";
+        tabPost.className = "py-2 rounded-xl text-xs font-bold text-slate-600";
+      }
+    }
+
+    async function handlePostImageSelect(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      if (file.size > MAX_FILE_SIZE_BYTES) {
+        showToast("ছবির সাইজ ১ জিবির বেশি হতে পারবে না!", "error");
+        event.target.value = "";
+        return;
+      }
+      try {
+        postImageBase64 = await compressImageToDataURL(file, 720, 0.75);
+        document.getElementById("post-image-preview").src = postImageBase64;
+        document.getElementById("post-image-preview-wrap").classList.remove("hidden");
+      } catch (e) {
+        showToast("ফটো লোড করতে সমস্যা হয়েছে", "error");
+      }
+    }
+
+    function clearPostImage() {
+      postImageBase64 = "";
+      document.getElementById("post-image-input").value = "";
+      document.getElementById("post-image-preview-wrap").classList.add("hidden");
+    }
+
+    function handlePostFileSelect(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      if (file.size > MAX_FILE_SIZE_BYTES) {
+        showToast("ফাইল সাইজ ১ জিবির বেশি হতে পারবে না!", "error");
+        event.target.value = "";
+        return;
+      }
+      postFileObj = file;
+      const sizeText = file.size >= 1024 * 1024
+        ? (file.size / (1024 * 1024)).toFixed(2) + " MB"
+        : (file.size / 1024).toFixed(1) + " KB";
+      document.getElementById("post-file-name").textContent = `${file.name} (${sizeText})`;
+      document.getElementById("post-file-preview-wrap").classList.remove("hidden");
+    }
+
+    function clearPostFile() {
+      postFileObj = null;
+      document.getElementById("post-file-input").value = "";
+      document.getElementById("post-file-preview-wrap").classList.add("hidden");
+    }
+
+    async function checkFreeFireBadContent(textToScan) {
+      const lower = (textToScan || "").toLowerCase();
+      const matched = FF_BAD_KEYWORDS.some((kw) => lower.includes(kw));
+      if (matched && currentUserData) {
+        const autoWarning = "ফ্রি ফায়ার নিয়ে খারাপ বা ক্ষতিকর তথ্য দেওয়ার কারণে আপনার অ্যাকাউন্টে অটো রিপোর্ট এবং ওয়ার্নিং দেওয়া হয়েছে!";
+        await db.collection("reports").add({
+          reportedUserId: currentUserData.uid,
+          reportedUserName: currentUserData.name,
+          reportedUserPhoto: currentUserData.photo,
+          reporterName: "সিস্টেম অটো-ফিল্টার (Free Fire Guard)",
+          reason: "ফ্রি ফায়ার নিয়ে খারাপ তথ্য / হ্যাক প্রচার",
+          details: `শনাক্তকৃত লেখা: "${textToScan}"`,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        await db.collection("users").doc(currentUserData.uid).update({
+          warningText: autoWarning
+        });
+        return true;
+      }
+      return false;
+    }
+
+    async function submitNewPost(event) {
+      event.preventDefault();
+      if (!currentUserData) return;
+
+      const text = document.getElementById("post-text-input").value.trim();
+      const directFileUrl = document.getElementById("post-file-url-input").value.trim();
+
+      if (!text && !postImageBase64 && !postFileObj && !directFileUrl) {
+        showToast("অনুগ্রহ করে কিছু লিখুন অথবা ফটো/ফাইল/লিঙ্ক দিন!", "warning");
+        return;
+      }
+
+      if (postFileObj && postFileObj.size > MAX_FILE_SIZE_BYTES) {
+        showToast("ফাইল সাইজ ১ জিবির বেশি হতে পারবে না!", "error");
+        return;
+      }
+
+      const btn = document.getElementById("submit-post-btn");
+      btn.disabled = true;
+      btn.textContent = "পাবলিশ হচ্ছে...";
+
+      try {
+        const combinedText = `${text} ${postFileObj ? postFileObj.name : ""} ${directFileUrl}`;
+        const isBadFF = await checkFreeFireBadContent(combinedText);
+        if (isBadFF) {
+          closeModal("create-modal");
+          showToast("⚠️ ফ্রি ফায়ার নিয়ে খারাপ তথ্য দেওয়ায় আপনার উপর রিপোর্ট মারা হয়েছে!", "error");
+          document.getElementById("post-text-input").value = "";
+          document.getElementById("post-file-url-input").value = "";
+          clearPostImage();
+          clearPostFile();
+          return;
+        }
+
+        let uploadedFileInfo = null;
+        if (postFileObj) {
+          let fileDownloadUrl = "";
+          try {
+            const ref = storage.ref(`apps/${currentUserData.uid}_${Date.now()}_${postFileObj.name}`);
+            const snap = await ref.put(postFileObj);
+            fileDownloadUrl = await snap.ref.getDownloadURL();
+          } catch (storageErr) {
+            if (postFileObj.size <= 650 * 1024) {
+              fileDownloadUrl = await new Promise((res) => {
+                const r = new FileReader();
+                r.onload = (ev) => res(ev.target.result);
+                r.readAsDataURL(postFileObj);
+              });
+            } else {
+              fileDownloadUrl = URL.createObjectURL(postFileObj);
+              showToast("ফায়ারবেস স্টোরেজ চালু না থাকায় বড় ফাইলটি শুধু বর্তমান সেশনে ডাউনলোডযোগ্য থাকবে।", "warning");
+            }
+          }
+
+          const sizeLabel = postFileObj.size >= 1024 * 1024
+            ? (postFileObj.size / (1024 * 1024)).toFixed(2) + " MB"
+            : (postFileObj.size / 1024).toFixed(1) + " KB";
+
+          uploadedFileInfo = {
+            name: postFileObj.name,
+            size: sizeLabel,
+            url: fileDownloadUrl
+          };
+        } else if (directFileUrl) {
+          const urlParts = directFileUrl.split("/").pop().split("?")[0];
+          uploadedFileInfo = {
+            name: decodeURIComponent(urlParts || "External_File"),
+            size: "Direct Link",
+            url: directFileUrl
+          };
+        }
+
+        await db.collection("posts").add({
+          authorId: currentUserData.uid,
+          authorName: currentUserData.name,
+          authorPhoto: currentUserData.photo,
+          text: text,
+          image: postImageBase64 || "",
+          appFile: uploadedFileInfo,
+          likes: [],
+          views: 1,
+          commentsCount: 0,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+        document.getElementById("post-text-input").value = "";
+        document.getElementById("post-file-url-input").value = "";
+        clearPostImage();
+        clearPostFile();
+        closeModal("create-modal");
+        showToast("আপনার পোস্ট সফলভাবে প্রকাশিত হয়েছে!", "success");
+      } catch (err) {
+        showToast("পোস্ট করতে সমস্যা হয়েছে: " + err.message, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "পোস্ট পাবলিশ করুন";
+      }
+    }
+
+    function handleReelMediaSelect(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      if (file.size > MAX_FILE_SIZE_BYTES) {
+        showToast("রিলস ফাইল সাইজ ১ জিবির বেশি হতে পারবে না!", "error");
+        event.target.value = "";
+        return;
+      }
+      reelMediaFile = file;
+      const sizeText = file.size >= 1024 * 1024
+        ? (file.size / (1024 * 1024)).toFixed(2) + " MB"
+        : (file.size / 1024).toFixed(1) + " KB";
+      const status = document.getElementById("reel-media-status");
+      status.textContent = `সিলেক্ট করা হয়েছে: ${file.name} (${sizeText})`;
+      status.classList.remove("hidden");
+    }
+
+    async function submitNewReel(event) {
+      event.preventDefault();
+      if (!currentUserData) return;
+      if (!reelMediaFile) {
+        showToast("রিলস আপলোড করতে ভিডিও বা ফটো সিলেক্ট করুন!", "warning");
+        return;
+      }
+
+      const caption = document.getElementById("reel-caption-input").value.trim();
+      const btn = document.getElementById("submit-reel-btn");
+      btn.disabled = true;
+      btn.textContent = "রিলস আপলোড হচ্ছে...";
+
+      try {
+        const isBadFF = await checkFreeFireBadContent(caption);
+        if (isBadFF) {
+          closeModal("create-modal");
+          showToast("⚠️ ফ্রি ফায়ার নিয়ে খারাপ তথ্য দেওয়ায় রিপোর্ট করা হয়েছে!", "error");
+          return;
+        }
+
+        const isVideo = reelMediaFile.type.startsWith("video/");
+        let mediaUrl = "";
+
+        if (!isVideo) {
+          mediaUrl = await compressImageToDataURL(reelMediaFile, 720, 0.78);
+        } else {
+          try {
+            const ref = storage.ref(`reels/${currentUserData.uid}_${Date.now()}_${reelMediaFile.name}`);
+            const snap = await ref.put(reelMediaFile);
+            mediaUrl = await snap.ref.getDownloadURL();
+          } catch (storageErr) {
+            if (reelMediaFile.size <= 700 * 1024) {
+              mediaUrl = await new Promise((res) => {
+                const r = new FileReader();
+                r.onload = (ev) => res(ev.target.result);
+                r.readAsDataURL(reelMediaFile);
+              });
+            } else {
+              mediaUrl = URL.createObjectURL(reelMediaFile);
+              showToast("ফায়ারবেস স্টোরেজ চালু না থাকায় বড় ভিডিওটি শুধু এই সেশনে চলবে।", "warning");
+            }
+          }
+        }
+
+        await db.collection("reels").add({
+          authorId: currentUserData.uid,
+          authorName: currentUserData.name,
+          authorPhoto: currentUserData.photo,
+          caption: caption,
+          mediaUrl: mediaUrl,
+          mediaType: isVideo ? "video" : "image",
+          likes: [],
+          views: 1,
+          commentsCount: 0,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+        reelMediaFile = null;
+        document.getElementById("reel-media-input").value = "";
+        document.getElementById("reel-media-status").classList.add("hidden");
+        document.getElementById("reel-caption-input").value = "";
+        closeModal("create-modal");
+        switchMainTab("reels");
+        showToast("রিলস সফলভাবে আপলোড হয়েছে!", "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "রিলস পোস্ট করুন";
+      }
+    }
+
+    // ==================== RENDER POSTS & REELS FEEDS ====================
+    function getAuthorLiveInfo(authorId, fallbackName, fallbackPhoto) {
+      const found = allUsersCache.find((u) => u.id === authorId);
+      if (found) {
+        return {
+          name: found.name,
+          photo: found.photo,
+          badgesHtml: renderUserBadgesHTML(found, true),
+          followers: found.followers || []
+        };
+      }
+      return { name: fallbackName || "ইউজার", photo: fallbackPhoto || "https://placehold.co/80x80", badgesHtml: "", followers: [] };
+    }
+
+    function renderPostsFeed() {
+      const container = document.getElementById("posts-feed-list");
+      if (!container) return;
+      if (!allPostsCache.length) {
+        container.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center text-slate-400 border border-slate-200"><p class="text-sm font-semibold">এখনো কোনো পোস্ট নেই। উপরের বক্সে ক্লিক করে প্রথম পোস্ট করুন!</p></div>`;
+        return;
+      }
+
+      container.innerHTML = allPostsCache.map((post) => {
+        const author = getAuthorLiveInfo(post.authorId, post.authorName, post.authorPhoto);
+        const likesArr = Array.isArray(post.likes) ? post.likes : [];
+        const isLiked = currentUser && likesArr.includes(currentUser.uid);
+        const isFollowing = currentUser && author.followers.includes(currentUser.uid);
+        const isSelf = currentUser && post.authorId === currentUser.uid;
+
+        return `
+          <article class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-3.5 flex items-center justify-between">
+              <div onclick="openPublicProfile('${post.authorId}')" class="flex items-center gap-2.5 cursor-pointer group">
+                <img src="${author.photo}" onerror="this.src='https://placehold.co/80x80'" class="w-10 h-10 rounded-full object-cover border border-slate-300" />
+                <div>
+                  <h4 class="text-sm font-bold text-slate-900 group-hover:text-blue-600 flex items-center gap-1.5 flex-wrap">
+                    <span>${escapeHTML(author.name)}</span>
+                    ${author.badgesHtml}
+                  </h4>
+                  <p class="text-[11px] text-slate-400 flex items-center gap-2">
+                    <span><i class="fa-solid fa-eye"></i> ${post.views || 1} ভিউ</span>
+                  </p>
+                </div>
+              </div>
+
+              ${!isSelf ? `
+                <button onclick="toggleFollowUser('${post.authorId}')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${isFollowing ? "bg-slate-100 text-slate-700 border border-slate-300" : "bg-blue-600 text-white shadow-xs"}">
+                  ${isFollowing ? "ফলোয়িং" : "+ ফলো"}
+                </button>
+              ` : `<span class="text-[10px] font-bold bg-slate-100 text-slate-500 px-2.5 py-1 rounded-lg">আপনার পোস্ট</span>`}
+            </div>
+
+            ${post.text ? `<p class="px-3.5 pb-3 text-sm text-slate-800 whitespace-pre-line leading-relaxed">${escapeHTML(post.text)}</p>` : ""}
+
+            ${post.image ? `
+              <div class="bg-slate-950">
+                <img src="${post.image}" onclick="incrementPostView('${post.id}', 'posts')" class="w-full max-h-96 object-contain mx-auto cursor-pointer" />
+              </div>
+            ` : ""}
+
+            ${post.appFile ? `
+              <div class="mx-3.5 mb-3 p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 overflow-hidden">
+                  <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-lg shrink-0">
+                    <i class="fa-brands fa-android"></i>
+                  </div>
+                  <div class="overflow-hidden">
+                    <p class="text-xs font-bold text-slate-900 truncate">${escapeHTML(post.appFile.name)}</p>
+                    <p class="text-[11px] text-slate-500">সাইজ: ${post.appFile.size || "ফাইল"}</p>
+                  </div>
+                </div>
+                ${post.appFile.url ? `
+                  <a href="${post.appFile.url}" download="${escapeHTML(post.appFile.name)}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0 flex items-center gap-1 shadow-xs">
+                    <i class="fa-solid fa-download"></i> ডাউনলোড
+                  </a>
+                ` : `<span class="text-[11px] font-bold text-slate-400 px-2">ফাইল উপলব্ধ নয়</span>`}
+              </div>
+            ` : ""}
+
+            <div class="px-2 py-2 border-t border-slate-100 grid grid-cols-3 gap-1 text-xs font-bold">
+              <button onclick="toggleLikeItem('posts', '${post.id}', '${post.authorId}')" class="py-2 rounded-xl flex items-center justify-center gap-1.5 transition ${isLiked ? "text-red-600 bg-red-50" : "text-slate-600 hover:bg-slate-100"}">
+                <i class="${isLiked ? "fa-solid" : "fa-regular"} fa-heart text-sm"></i>
+                <span>লাইক (${likesArr.length})</span>
+              </button>
+
+              <button onclick="openCommentsModal('posts', '${post.id}')" class="py-2 rounded-xl text-slate-600 hover:bg-slate-100 flex items-center justify-center gap-1.5 transition">
+                <i class="fa-regular fa-comment text-sm"></i>
+                <span>কমেন্ট (${post.commentsCount || 0})</span>
+              </button>
+
+              <button onclick="shareContent('${escapeHTML(author.name)}', '${escapeHTML(post.text || "গেম পোস্ট দেখুন")}')" class="py-2 rounded-xl text-slate-600 hover:bg-slate-100 flex items-center justify-center gap-1.5 transition">
+                <i class="fa-solid fa-share-nodes text-sm"></i>
+                <span>শেয়ার</span>
+              </button>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    function renderReelsFeed() {
+      const container = document.getElementById("reels-feed-list");
+      if (!container) return;
+      if (!allReelsCache.length) {
+        container.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center text-slate-400 border border-slate-200"><p class="text-sm font-semibold">এখনো কোনো রিলস আপলোড হয়নি।</p></div>`;
+        return;
+      }
+
+      container.innerHTML = allReelsCache.map((reel) => {
+        const author = getAuthorLiveInfo(reel.authorId, reel.authorName, reel.authorPhoto);
+        const likesArr = Array.isArray(reel.likes) ? reel.likes : [];
+        const isLiked = currentUser && likesArr.includes(currentUser.uid);
+        const isFollowing = currentUser && author.followers.includes(currentUser.uid);
+        const isSelf = currentUser && reel.authorId === currentUser.uid;
+
+        return `
+          <div class="bg-slate-900 text-white rounded-3xl overflow-hidden shadow-lg border border-slate-800">
+            <div class="p-3.5 flex items-center justify-between bg-slate-950/60">
+              <div onclick="openPublicProfile('${reel.authorId}')" class="flex items-center gap-2.5 cursor-pointer">
+                <img src="${author.photo}" class="w-9 h-9 rounded-full object-cover border border-blue-500" />
+                <div>
+                  <h4 class="text-xs font-bold text-white flex items-center gap-1.5 flex-wrap">
+                    <span>${escapeHTML(author.name)}</span>
+                    ${author.badgesHtml}
+                  </h4>
+                  <p class="text-[10px] text-slate-400">${reel.views || 1} ভিউ</p>
+                </div>
+              </div>
+              ${!isSelf ? `
+                <button onclick="toggleFollowUser('${reel.authorId}')" class="px-3 py-1 rounded-xl text-xs font-bold ${isFollowing ? "bg-slate-800 text-slate-300" : "bg-blue-600 text-white"}">
+                  ${isFollowing ? "ফলোয়িং" : "+ ফলো"}
+                </button>
+              ` : ""}
+            </div>
+
+            <div class="bg-black flex items-center justify-center">
+              ${reel.mediaType === "video"
+                ? `<video src="${reel.mediaUrl}" controls playsinline class="w-full max-h-[440px] object-contain"></video>`
+                : `<img src="${reel.mediaUrl}" class="w-full max-h-[440px] object-contain" />`
+              }
+            </div>
+
+            ${reel.caption ? `<p class="px-4 pt-3 text-xs text-slate-200">${escapeHTML(reel.caption)}</p>` : ""}
+
+            <div class="p-2.5 grid grid-cols-3 gap-1 text-xs font-bold border-t border-slate-800 mt-2">
+              <button onclick="toggleLikeItem('reels', '${reel.id}', '${reel.authorId}')" class="py-2 rounded-xl flex items-center justify-center gap-1.5 ${isLiked ? "text-red-400 bg-red-950/40" : "text-slate-300 hover:bg-slate-800"}">
+                <i class="${isLiked ? "fa-solid" : "fa-regular"} fa-heart"></i> লাইক (${likesArr.length})
+              </button>
+              <button onclick="openCommentsModal('reels', '${reel.id}')" class="py-2 rounded-xl text-slate-300 hover:bg-slate-800 flex items-center justify-center gap-1.5">
+                <i class="fa-regular fa-comment"></i> কমেন্ট (${reel.commentsCount || 0})
+              </button>
+              <button onclick="shareContent('${escapeHTML(author.name)}', '${escapeHTML(reel.caption || "গেম পোস্ট রিলস")}')" class="py-2 rounded-xl text-slate-300 hover:bg-slate-800 flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-share"></i> শেয়ার
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function toggleLikeItem(collectionName, docId, authorId) {
+      if (!currentUser) return;
+      const docRef = db.collection(collectionName).doc(docId);
+      const snap = await docRef.get();
+      if (!snap.exists) return;
+
+      const likes = snap.data().likes || [];
+      const alreadyLiked = likes.includes(currentUser.uid);
+
+      if (alreadyLiked) {
+        await docRef.update({
+          likes: firebase.firestore.FieldValue.arrayRemove(currentUser.uid)
+        });
+        if (authorId) {
+          await db.collection("users").doc(authorId).update({
+            likesCount: firebase.firestore.FieldValue.increment(-1)
+          }).catch(() => {});
+        }
+      } else {
+        await docRef.update({
+          likes: firebase.firestore.FieldValue.arrayUnion(currentUser.uid)
+        });
+        if (authorId) {
+          await db.collection("users").doc(authorId).update({
+            likesCount: firebase.firestore.FieldValue.increment(1)
+          }).catch(() => {});
+        }
+      }
+    }
+
+    function incrementPostView(docId, collectionName) {
+      db.collection(collectionName).doc(docId).update({
+        views: firebase.firestore.FieldValue.increment(1)
+      }).catch(() => {});
+    }
+
+    let commentsUnsubscribe = null;
+    function openCommentsModal(collectionName, docId) {
+      activeCommentTarget = { collection: collectionName, docId: docId };
+      document.getElementById("comments-modal").classList.remove("hidden");
+      const list = document.getElementById("comments-list");
+      list.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">লোড হচ্ছে...</p>`;
+
+      if (commentsUnsubscribe) commentsUnsubscribe();
+      commentsUnsubscribe = db.collection(collectionName).doc(docId).collection("comments")
+        .orderBy("createdAt", "asc")
+        .onSnapshot((snap) => {
+          if (snap.empty) {
+            list.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">কোনো কমেন্ট নেই। প্রথম কমেন্টটি লিখুন!</p>`;
+            return;
+          }
+          list.innerHTML = snap.docs.map((d) => {
+            const c = d.data();
+            return `
+              <div class="bg-slate-50 border border-slate-200 rounded-2xl p-2.5 flex items-start gap-2.5">
+                <img src="${c.userPhoto || 'https://placehold.co/60x60'}" class="w-8 h-8 rounded-full object-cover shrink-0" />
+                <div>
+                  <p class="text-xs font-bold text-slate-900">${escapeHTML(c.userName || "ইউজার")}</p>
+                  <p class="text-xs text-slate-700 mt-0.5">${escapeHTML(c.text)}</p>
+                </div>
+              </div>
+            `;
+          }).join("");
+        });
+    }
+
+    async function submitComment(event) {
+      event.preventDefault();
+      if (!currentUserData || !activeCommentTarget.docId) return;
+      const input = document.getElementById("comment-input");
+      const text = input.value.trim();
+      if (!text) return;
+
+      input.value = "";
+      const docRef = db.collection(activeCommentTarget.collection).doc(activeCommentTarget.docId);
+      await docRef.collection("comments").add({
+        userId: currentUserData.uid,
+        userName: currentUserData.name,
+        userPhoto: currentUserData.photo,
+        text: text,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      await docRef.update({
+        commentsCount: firebase.firestore.FieldValue.increment(1)
+      }).catch(() => {});
+    }
+
+    function shareContent(authorName, textSnippet) {
+      const shareText = `${authorName} - ${textSnippet} | ${siteConfig.siteName}`;
+      if (navigator.share) {
+        navigator.share({
+          title: siteConfig.siteName,
+          text: shareText,
+          url: window.location.href
+        }).catch(() => {});
+      } else {
+        const tempInput = document.createElement("textarea");
+        tempInput.value = `${shareText} - ${window.location.href}`;
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        document.execCommand("copy");
+        document.body.removeChild(tempInput);
+        showToast("লিংক কপি হয়েছে! এখন বন্ধুদের শেয়ার করুন।", "success");
+      }
+    }
+
+    async function toggleFollowUser(targetUserId) {
+      if (!currentUser || targetUserId === currentUser.uid) return;
+      const targetRef = db.collection("users").doc(targetUserId);
+      const meRef = db.collection("users").doc(currentUser.uid);
+
+      const targetSnap = await targetRef.get();
+      if (!targetSnap.exists) return;
+
+      const targetFollowers = targetSnap.data().followers || [];
+      const isFollowing = targetFollowers.includes(currentUser.uid);
+
+      if (isFollowing) {
+        await targetRef.update({
+          followers: firebase.firestore.FieldValue.arrayRemove(currentUser.uid),
+          followersCount: firebase.firestore.FieldValue.increment(-1)
+        });
+        await meRef.update({
+          following: firebase.firestore.FieldValue.arrayRemove(targetUserId),
+          followingCount: firebase.firestore.FieldValue.increment(-1)
+        });
+        showToast("আনফলো করা হয়েছে", "info");
+      } else {
+        await targetRef.update({
+          followers: firebase.firestore.FieldValue.arrayUnion(currentUser.uid),
+          followersCount: firebase.firestore.FieldValue.increment(1)
+        });
+        await meRef.update({
+          following: firebase.firestore.FieldValue.arrayUnion(targetUserId),
+          followingCount: firebase.firestore.FieldValue.increment(1)
+        });
+        showToast("ফলো করা হয়েছে!", "success");
+      }
+
+      if (activePublicUserId === targetUserId) {
+        openPublicProfile(targetUserId);
+      }
+    }
+
+    async function sendChatMessage(event) {
+      event.preventDefault();
+      if (!currentUserData) return;
+      const input = document.getElementById("chat-input");
+      const text = input.value.trim();
+      if (!text) return;
+
+      input.value = "";
+      await db.collection("messages").add({
+        senderId: currentUserData.uid,
+        senderName: currentUserData.name,
+        senderPhoto: currentUserData.photo,
+        text: text,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+    }
+
+    function openSearchModal() {
+      document.getElementById("search-modal").classList.remove("hidden");
+      document.getElementById("user-search-input").value = "";
+      filterUserSearch();
+    }
+
+    function filterUserSearch() {
+      const query = document.getElementById("user-search-input").value.trim().toLowerCase();
+      const list = document.getElementById("search-results-list");
+
+      const matches = allUsersCache.filter((u) => {
+        if (u.banned) return false;
+        if (!query) return true;
+        return (u.name && u.name.toLowerCase().includes(query)) ||
+               (u.email && u.email.toLowerCase().includes(query));
+      });
+
+      if (!matches.length) {
+        list.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">কোনো ইউজার পাওয়া যায়নি।</p>`;
+        return;
+      }
+
+      list.innerHTML = matches.map((u) => {
+        const badgesHtml = renderUserBadgesHTML(u, true);
+        return `
+          <div onclick="closeModal('search-modal'); openPublicProfile('${u.id}')" class="p-2.5 rounded-2xl bg-slate-50 hover:bg-blue-50 border border-slate-200 flex items-center justify-between cursor-pointer transition">
+            <div class="flex items-center gap-2.5">
+              <img src="${u.photo || 'https://placehold.co/80x80'}" class="w-10 h-10 rounded-full object-cover border border-slate-300" />
+              <div>
+                <p class="text-xs font-bold text-slate-900 flex items-center gap-1.5 flex-wrap">
+                  <span>${escapeHTML(u.name)}</span>
+                  ${badgesHtml}
+                </p>
+                <p class="text-[11px] text-slate-500">${Math.max(0, u.followersCount || 0)} ফলোয়ার • ${Math.max(0, u.likesCount || 0)} লাইক</p>
+              </div>
+            </div>
+            <i class="fa-solid fa-chevron-right text-slate-400 text-xs"></i>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function openPublicProfile(userId) {
+      if (currentUser && userId === currentUser.uid) {
+        switchMainTab("profile");
+        return;
+      }
+      activePublicUserId = userId;
+      document.getElementById("user-report-form").classList.add("hidden");
+
+      const userSnap = await db.collection("users").doc(userId).get();
+      if (!userSnap.exists) {
+        showToast("ইউজার পাওয়া যায়নি", "error");
+        return;
+      }
+
+      const u = userSnap.data();
+      const followersArr = u.followers || [];
+      const isFollowing = currentUser && followersArr.includes(currentUser.uid);
+
+      document.getElementById("pub-photo").src = u.photo || "https://placehold.co/100x100";
+      document.getElementById("pub-name").textContent = u.name;
+      document.getElementById("pub-badges").innerHTML = renderUserBadgesHTML(u, false);
+      document.getElementById("pub-bio").textContent = u.bio || "গেম পোস্ট সদস্য";
+      document.getElementById("pub-likes").textContent = Math.max(0, u.likesCount || 0);
+      document.getElementById("pub-followers").textContent = Math.max(0, u.followersCount || followersArr.length);
+      document.getElementById("pub-following").textContent = Math.max(0, u.followingCount || (u.following || []).length);
+
+      const warnBox = document.getElementById("pub-warning-box");
+      if (u.warningText) {
+        warnBox.classList.remove("hidden");
+        document.getElementById("pub-warning-text").textContent = u.warningText;
+      } else {
+        warnBox.classList.add("hidden");
+      }
+
+      const followBtn = document.getElementById("pub-follow-btn");
+      followBtn.textContent = isFollowing ? "ফলোয়িং (আনফলো করুন)" : "+ ফলো করুন";
+      followBtn.className = isFollowing
+        ? "mt-4 w-full py-2.5 rounded-xl bg-slate-200 text-slate-800 text-xs font-bold"
+        : "mt-4 w-full py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold shadow";
+
+      const userPosts = allPostsCache.filter((p) => p.authorId === userId);
+      const userReels = allReelsCache.filter((r) => r.authorId === userId);
+      const postsList = document.getElementById("pub-posts-list");
+
+      if (!userPosts.length && !userReels.length) {
+        postsList.innerHTML = `<p class="text-xs text-slate-400 text-center py-3">এই ইউজার এখনো কোনো পোস্ট বা ভিডিও দেননি।</p>`;
+      } else {
+        postsList.innerHTML = [
+          ...userPosts.map((p) => `
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+              <p class="text-slate-800 font-medium">${escapeHTML(p.text || "ফটো/অ্যাপ পোস্ট")}</p>
+              ${p.image ? `<img src="${p.image}" class="mt-2 rounded-lg max-h-40 w-full object-cover" />` : ""}
+              <p class="text-[10px] text-slate-400 mt-1.5">❤️ ${(p.likes || []).length} লাইক</p>
+            </div>
+          `),
+          ...userReels.map((r) => `
+            <div class="p-3 rounded-xl bg-slate-900 text-white text-xs">
+              <p class="font-semibold">🎬 রিলস: ${escapeHTML(r.caption || "ভিডিও")}</p>
+              <p class="text-[10px] text-slate-400 mt-1">❤️ ${(r.likes || []).length} লাইক</p>
+            </div>
+          `)
+        ].join("");
+      }
+
+      document.getElementById("public-profile-modal").classList.remove("hidden");
+    }
+
+    function toggleFollowPublicUser() {
+      if (activePublicUserId) toggleFollowUser(activePublicUserId);
+    }
+
+    function openReportForm() {
+      document.getElementById("user-report-form").classList.toggle("hidden");
+    }
+
+    async function submitUserReport(event) {
+      event.preventDefault();
+      if (!currentUserData || !activePublicUserId) return;
+      const target = allUsersCache.find((u) => u.id === activePublicUserId);
+      const reason = document.getElementById("report-reason-select").value;
+      const details = document.getElementById("report-details-input").value.trim();
+
+      await db.collection("reports").add({
+        reportedUserId: activePublicUserId,
+        reportedUserName: target ? target.name : "ইউজার",
+        reportedUserPhoto: target ? target.photo : "",
+        reporterName: currentUserData.name,
+        reason: reason,
+        details: details,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+
+      document.getElementById("report-details-input").value = "";
+      document.getElementById("user-report-form").classList.add("hidden");
+      showToast("আপনার রিপোর্টটি অ্যাডমিন প্যানেলে পাঠানো হয়েছে!", "success");
+    }
+
+    function renderMyProfileUI() {
+      if (!currentUserData) return;
+      document.getElementById("my-profile-photo").src = currentUserData.photo || "https://placehold.co/120x120";
+      document.getElementById("quick-post-avatar").src = currentUserData.photo || "https://placehold.co/80x80";
+      document.getElementById("my-profile-name").textContent = currentUserData.name;
+      document.getElementById("my-profile-badges").innerHTML = renderUserBadgesHTML(currentUserData, false);
+      document.getElementById("my-profile-bio").textContent = currentUserData.bio || "গেম পোস্ট কমিউনিটির সদস্য";
+
+      const hasAnyBadge = currentUserData.badgeRole || currentUserData.customBadge || currentUserData.verified === true || (currentUserData.followersCount || 0) >= 10000;
+      const badge = document.getElementById("my-verified-badge");
+      if (hasAnyBadge) badge.classList.remove("hidden");
+      else badge.classList.add("hidden");
+
+      const warnBox = document.getElementById("my-warning-box");
+      if (currentUserData.warningText) {
+        warnBox.classList.remove("hidden");
+        document.getElementById("my-warning-text").textContent = currentUserData.warningText;
+      } else {
+        warnBox.classList.add("hidden");
+      }
+
+      document.getElementById("my-stat-likes").textContent = Math.max(0, currentUserData.likesCount || 0);
+      document.getElementById("my-stat-followers").textContent = Math.max(0, currentUserData.followersCount || (currentUserData.followers || []).length);
+      document.getElementById("my-stat-following").textContent = Math.max(0, currentUserData.followingCount || (currentUserData.following || []).length);
+
+      renderMyUploads();
+    }
+
+    function renderMyUploads() {
+      if (!currentUser) return;
+      const myPosts = allPostsCache.filter((p) => p.authorId === currentUser.uid);
+      const myReels = allReelsCache.filter((r) => r.authorId === currentUser.uid);
+      const container = document.getElementById("my-uploads-list");
+
+      if (!myPosts.length && !myReels.length) {
+        container.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">আপনি এখনো কিছু আপলোড করেননি।</p>`;
+        return;
+      }
+
+      container.innerHTML = [
+        ...myPosts.map((p) => `
+          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+            <div class="overflow-hidden">
+              <p class="text-xs font-bold text-slate-800 truncate">${escapeHTML(p.text || (p.appFile ? p.appFile.name : "ফটো পোস্ট"))}</p>
+              <p class="text-[11px] text-slate-500 mt-0.5">❤️ ${(p.likes || []).length} লাইক • 💬 ${p.commentsCount || 0} কমেন্ট</p>
+            </div>
+            <button onclick="deleteOwnUpload('posts', '${p.id}')" class="px-2.5 py-1.5 rounded-xl bg-red-50 text-red-600 text-xs font-bold">ডিলিট</button>
+          </div>
+        `),
+        ...myReels.map((r) => `
+          <div class="p-3 rounded-2xl bg-slate-900 text-white flex items-center justify-between gap-2">
+            <div class="overflow-hidden">
+              <p class="text-xs font-bold truncate">🎬 ${escapeHTML(r.caption || "রিলস ভিডিও")}</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">❤️ ${(r.likes || []).length} লাইক</p>
+            </div>
+            <button onclick="deleteOwnUpload('reels', '${r.id}')" class="px-2.5 py-1.5 rounded-xl bg-red-600 text-white text-xs font-bold">ডিলিট</button>
+          </div>
+        `)
+      ].join("");
+    }
+
+    async function deleteOwnUpload(col, id) {
+      await db.collection(col).doc(id).delete();
+      showToast("আপলোড ডিলিট করা হয়েছে", "info");
+    }
+
+    function openEditProfileModal() {
+      if (!currentUserData) return;
+      editPhotoBase64 = currentUserData.photo || "";
+      document.getElementById("edit-photo-preview").src = editPhotoBase64;
+      document.getElementById("edit-name-input").value = currentUserData.name || "";
+      document.getElementById("edit-bio-input").value = currentUserData.bio || "";
+      document.getElementById("edit-profile-modal").classList.remove("hidden");
+    }
+
+    async function previewEditPhoto(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      if (file.size > MAX_FILE_SIZE_BYTES) {
+        showToast("ছবির সাইজ ১ জিবির বেশি হতে পারবে না!", "error");
+        event.target.value = "";
+        return;
+      }
+      editPhotoBase64 = await compressImageToDataURL(file, 320, 0.78);
+      document.getElementById("edit-photo-preview").src = editPhotoBase64;
+    }
+
+    async function saveProfileChanges(event) {
+      event.preventDefault();
+      if (!currentUserData) return;
+      const newName = document.getElementById("edit-name-input").value.trim();
+      const newBio = document.getElementById("edit-bio-input").value.trim();
+
+      await db.collection("users").doc(currentUserData.uid).update({
+        name: newName,
+        bio: newBio,
+        photo: editPhotoBase64
+      });
+
+      closeModal("edit-profile-modal");
+      showToast("প্রোফাইল সফলভাবে আপডেট হয়েছে!", "success");
+    }
+
+    // ==================== SETTINGS & SECRET ADMIN PANEL ====================
+    function openSettingsModal() {
+      document.getElementById("admin-pass-form").classList.add("hidden");
+      document.getElementById("admin-pass-input").value = "";
+      document.getElementById("settings-modal").classList.remove("hidden");
+    }
+
+    function openAdminPasswordBox() {
+      document.getElementById("admin-pass-form").classList.remove("hidden");
+      document.getElementById("admin-pass-input").focus();
+    }
+
+    function verifyAdminPassword(event) {
+      event.preventDefault();
+      const entered = document.getElementById("admin-pass-input").value.trim();
+      if (entered === "RAHIN") {
+        closeModal("settings-modal");
+        document.getElementById("admin-panel-modal").classList.remove("hidden");
+        renderAdminUsers();
+        renderAdminReports();
+        showToast("অ্যাডমিন প্যানেলে স্বাগতম!", "success");
+      } else {
+        showToast("ভুল কোড! প্রবেশ অনুমতি নেই।", "error");
+      }
+    }
+
+    function switchAdminTab(tab) {
+      ["users", "reports", "customize"].forEach((t) => {
+        document.getElementById(`adm-sec-${t}`).classList.add("hidden");
+        document.getElementById(`adm-tab-${t}`).className = "py-2 rounded-xl text-xs font-bold text-slate-600";
+      });
+      document.getElementById(`adm-sec-${tab}`).classList.remove("hidden");
+      document.getElementById(`adm-tab-${tab}`).className = "py-2 rounded-xl text-xs font-bold bg-blue-600 text-white shadow";
+    }
+
+    function renderAdminUsers() {
+      const container = document.getElementById("adm-users-list");
+      if (!container) return;
+      const query = (document.getElementById("adm-user-search")?.value || "").trim().toLowerCase();
+
+      const filtered = allUsersCache.filter((u) => {
+        if (!query) return true;
+        return (u.name && u.name.toLowerCase().includes(query)) ||
+               (u.email && u.email.toLowerCase().includes(query));
+      });
+
+      if (!filtered.length) {
+        container.innerHTML = `<p class="text-xs text-center text-slate-400 py-6">কোনো ইউজার পাওয়া যায়নি।</p>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map((u) => {
+        const currentRole = u.badgeRole || "";
+        const badgesHtml = renderUserBadgesHTML(u, true);
+
+        return `
+          <div class="bg-slate-50 border ${u.banned ? "border-red-400 bg-red-50/40" : "border-slate-200"} rounded-2xl p-3.5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <img src="${u.photo || 'https://placehold.co/80x80'}" class="w-11 h-11 rounded-full object-cover border border-slate-300" />
+                <div>
+                  <h4 class="text-sm font-bold text-slate-900 flex items-center gap-1.5 flex-wrap">
+                    <span>${escapeHTML(u.name)}</span>
+                    ${badgesHtml}
+                    ${u.banned ? `<span class="text-[10px] bg-red-600 text-white px-2 py-0.5 rounded-md ml-1">BANNED</span>` : ""}
+                  </h4>
+                  <p class="text-[11px] text-slate-500">${escapeHTML(u.email || "")}</p>
+                  <p class="text-[11px] font-bold text-blue-700 mt-0.5">লাইক: ${u.likesCount || 0} • ফলোয়ার: ${u.followersCount || 0}</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div class="flex items-center gap-1 bg-white p-1.5 rounded-xl border border-slate-200">
+                <input id="adm-likes-${u.id}" type="number" value="${u.likesCount || 0}" class="w-full text-xs font-bold px-2 outline-none" placeholder="লাইক" />
+                <button onclick="adminSetUserStats('${u.id}', 'likesCount', 'adm-likes-${u.id}')" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-bold shrink-0">লাইক সেট</button>
+              </div>
+              <div class="flex items-center gap-1 bg-white p-1.5 rounded-xl border border-slate-200">
+                <input id="adm-foll-${u.id}" type="number" value="${u.followersCount || 0}" class="w-full text-xs font-bold px-2 outline-none" placeholder="ফলোয়ার" />
+                <button onclick="adminSetUserStats('${u.id}', 'followersCount', 'adm-foll-${u.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold shrink-0">ফলোয়ার সেট</button>
+              </div>
+            </div>
+
+            <div class="bg-white p-2 rounded-xl border border-slate-200 space-y-2">
+              <p class="text-[11px] font-bold text-slate-700">রোল ব্যাজ নির্বাচন করুন (Owner / Admin / User):</p>
+              <div class="grid grid-cols-4 gap-1.5">
+                <button onclick="adminSetBadgeRole('${u.id}', 'owner')" class="py-1.5 rounded-lg text-[11px] font-bold transition ${currentRole === 'owner' ? 'bg-amber-500 text-white shadow' : 'bg-amber-50 text-amber-800 border border-amber-200'}">
+                  👑 Owner
+                </button>
+                <button onclick="adminSetBadgeRole('${u.id}', 'admin')" class="py-1.5 rounded-lg text-[11px] font-bold transition ${currentRole === 'admin' ? 'bg-purple-600 text-white shadow' : 'bg-purple-50 text-purple-800 border border-purple-200'}">
+                  🛡️ Admin
+                </button>
+                <button onclick="adminSetBadgeRole('${u.id}', 'user')" class="py-1.5 rounded-lg text-[11px] font-bold transition ${currentRole === 'user' ? 'bg-blue-600 text-white shadow' : 'bg-blue-50 text-blue-800 border border-blue-200'}">
+                  ✓ User
+                </button>
+                <button onclick="adminSetBadgeRole('${u.id}', '')" class="py-1.5 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-600 hover:bg-slate-200">
+                  ব্যাজ মুছুন
+                </button>
+              </div>
+
+              <div class="flex items-center gap-1.5 pt-1">
+                <input id="adm-custom-badge-${u.id}" type="text" value="${escapeHTML(u.customBadge || "")}" placeholder="নিজের মতো লিখে ব্যাজ দিন..." class="flex-1 text-xs px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-300 outline-none text-emerald-700 font-semibold" />
+                <button onclick="adminSetCustomBadge('${u.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-bold shrink-0">ব্যাজ দিন</button>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 bg-white p-1.5 rounded-xl border border-red-200">
+              <input id="adm-warn-${u.id}" type="text" value="${escapeHTML(u.warningText || "")}" placeholder="আপনি যেকোনো কিছু এখানে লেখুন (ওয়ার্নিং)..." class="flex-1 text-xs px-2 outline-none text-red-600 font-semibold" />
+              <button onclick="adminSendWarning('${u.id}')" class="px-2.5 py-1 rounded-lg bg-amber-600 text-white text-[11px] font-bold shrink-0">ওয়ার্নিং দিন</button>
+              ${u.warningText ? `<button onclick="adminClearWarning('${u.id}')" class="px-2.5 py-1 rounded-lg bg-slate-200 text-slate-700 text-[11px] font-bold">মুছুন</button>` : ""}
+            </div>
+
+            <div class="grid grid-cols-2 gap-1.5 pt-1">
+              <button onclick="adminToggleBan('${u.id}', ${!u.banned})" class="py-2 rounded-xl text-[11px] font-bold ${u.banned ? "bg-emerald-600 text-white" : "bg-orange-600 text-white"}">
+                ${u.banned ? "আনব্যান করুন" : "ব্যান করুন"}
+              </button>
+              <button onclick="adminDeleteUser('${u.id}')" class="py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold">
+                অ্যাকাউন্ট ডিলিট
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function adminSetBadgeRole(userId, role) {
+      await db.collection("users").doc(userId).update({
+        badgeRole: role,
+        verified: role !== ""
+      });
+      showToast(role ? `${role.toUpperCase()} ব্যাজ দেওয়া হয়েছে!` : "রোল ব্যাজ সরানো হয়েছে", role ? "success" : "info");
+    }
+
+    async function adminSetCustomBadge(userId) {
+      const text = document.getElementById(`adm-custom-badge-${userId}`).value.trim();
+      await db.collection("users").doc(userId).update({ customBadge: text });
+      showToast(text ? `"${text}" কাস্টম ব্যাজ সেট হয়েছে!` : "কাস্টম ব্যাজ মুছে ফেলা হয়েছে!", "success");
+    }
+
+    async function adminSetUserStats(userId, field, inputId) {
+      const val = parseInt(document.getElementById(inputId).value, 10) || 0;
+      const updateObj = { [field]: val };
+      if (field === "followersCount" && val >= 10000) {
+        updateObj.verified = true;
+      }
+      await db.collection("users").doc(userId).update(updateObj);
+      showToast("সংখ্যা আপডেট করা হয়েছে!", "success");
+    }
+
+    async function adminSendWarning(userId) {
+      const text = document.getElementById(`adm-warn-${userId}`).value.trim();
+      await db.collection("users").doc(userId).update({ warningText: text });
+      showToast("ইউজারের প্রোফাইলে লাল ওয়ার্নিং বক্স পাঠানো হয়েছে!", "warning");
+    }
+
+    async function adminClearWarning(userId) {
+      await db.collection("users").doc(userId).update({ warningText: "" });
+      showToast("ওয়ার্নিং সরানো হয়েছে", "info");
+    }
+
+    async function adminToggleBan(userId, banState) {
+      await db.collection("users").doc(userId).update({ banned: banState });
+      showToast(banState ? "ইউজারকে ব্যান করা হয়েছে!" : "ইউজারকে আনব্যান করা হয়েছে!", banState ? "error" : "success");
+    }
+
+    async function adminDeleteUser(userId) {
+      await db.collection("users").doc(userId).delete();
+      showToast("ইউজারের অ্যাকাউন্ট স্থায়ীভাবে ডিলিট করা হয়েছে!", "error");
+    }
+
+    function renderAdminReports() {
+      const container = document.getElementById("adm-reports-list");
+      if (!container) return;
+
+      if (!allReportsCache.length) {
+        container.innerHTML = `<p class="text-xs text-center text-slate-400 py-8">এখনো কোনো রিপোর্ট আসেনি।</p>`;
+        return;
+      }
+
+      container.innerHTML = allReportsCache.map((r) => `
+        <div class="bg-red-50 border border-red-200 rounded-2xl p-3.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-red-700">⚠️ অভিযুক্ত: ${escapeHTML(r.reportedUserName || "ইউজার")}</span>
+            <button onclick="deleteReport('${r.id}')" class="text-[11px] font-bold text-slate-500 hover:text-red-600">মুছুন</button>
+          </div>
+          <p class="text-xs font-bold text-slate-800">কারণ: ${escapeHTML(r.reason)}</p>
+          ${r.details ? `<p class="text-xs text-slate-600">${escapeHTML(r.details)}</p>` : ""}
+          <p class="text-[10px] text-slate-500">রিপোর্টকারী: ${escapeHTML(r.reporterName || "ইউজার")}</p>
+          <div class="flex gap-2 pt-1">
+            <button onclick="adminToggleBan('${r.reportedUserId}', true)" class="px-3 py-1.5 rounded-xl bg-red-600 text-white text-[11px] font-bold">সরাসরি ব্যান করুন</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    async function deleteReport(reportId) {
+      await db.collection("reports").doc(reportId).delete();
+    }
+
+    async function handleAdminLogoSelect(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      if (file.size > MAX_FILE_SIZE_BYTES) {
+        showToast("লোগো ফাইল ১ জিবির বেশি হতে পারবে না!", "error");
+        event.target.value = "";
+        return;
+      }
+      adminLogoBase64 = await compressImageToDataURL(file, 200, 0.8);
+      showToast("নতুন লোগো সিলেক্ট হয়েছে, সেভ বাটনে চাপ দিন।", "info");
+    }
+
+    async function saveSiteBranding() {
+      const newName = document.getElementById("adm-site-name-input").value.trim() || "গেম পোস্ট";
+      const payload = { siteName: newName };
+      if (adminLogoBase64) payload.siteLogo = adminLogoBase64;
+
+      await db.collection("settings").doc("siteConfig").set(payload, { merge: true });
+      showToast("ওয়েবসাইটের নাম ও লোগো রিয়েল-টাইমে আপডেট হয়েছে!", "success");
+    }
+
+    // Admin Music via File Upload (Storage + Firestore/Session fallback)
+    async function handleAdminSongUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      if (file.size > MAX_FILE_SIZE_BYTES) {
+        showToast("অডিও ফাইল ১ জিবির বেশি হতে পারবে না!", "error");
+        event.target.value = "";
+        return;
+      }
+
+      const statusEl = document.getElementById("adm-song-status");
+      statusEl.textContent = "মিউজিক ফাইল প্রসেস হচ্ছে, অপেক্ষা করুন...";
+
+      try {
+        let songUrl = "";
+        try {
+          const ref = storage.ref(`music/bg_song_${Date.now()}_${file.name}`);
+          const snap = await ref.put(file);
+          songUrl = await snap.ref.getDownloadURL();
+          await db.collection("settings").doc("siteConfig").set({ musicUrl: songUrl }, { merge: true });
+          statusEl.textContent = `সফল! "${file.name}" ক্লাউডে সেভ হয়েছে ও সব ইউজারের ব্যাকগ্রাউন্ডে বাজবে।`;
+          showToast("ব্যাকগ্রাউন্ড সং সফলভাবে পরিবর্তন হয়েছে!", "success");
+        } catch (storageErr) {
+          if (file.size <= 750 * 1024) {
+            songUrl = await new Promise((res) => {
+              const r = new FileReader();
+              r.onload = (ev) => res(ev.target.result);
+              r.readAsDataURL(file);
+            });
+            await db.collection("settings").doc("siteConfig").set({ musicUrl: songUrl }, { merge: true });
+            statusEl.textContent = `সফল! ছোট MP3 ফাইলটি সেভ হয়েছে এবং বাজবে।`;
+            showToast("ছোট MP3 ফাইল সেভ হয়েছে!", "success");
+          } else {
+            // Local session playback fallback when Firebase Storage has no billing/rules
+            const blobUrl = URL.createObjectURL(file);
+            siteConfig.musicUrl = blobUrl;
+            isMusicPlaying = true;
+            playCustomOrSynthAudio();
+            updateMusicUI(true);
+            statusEl.textContent = `ফায়ারবেস স্টোরেজ পারমিশন না থাকায় বড় MP3 ফাইলটি শুধু আপনার এই সেশনে বাজানো হচ্ছে। সব ইউজারকে শোনাতে নিচে Direct Link দিন।`;
+            showToast("বড় MP3 বর্তমান সেশনে চালু করা হয়েছে!", "warning");
+          }
+        }
+      } catch (err) {
+        statusEl.textContent = err.message;
+        showToast(err.message, "error");
+      }
+    }
+
+    // Admin Music via Direct URL (Works across all users without Firebase Storage billing)
+    async function saveAdminSongUrl() {
+      const urlInput = document.getElementById("adm-song-url-input");
+      const songUrl = (urlInput?.value || "").trim();
+      const statusEl = document.getElementById("adm-song-status");
+
+      if (!songUrl) {
+        showToast("অনুগ্রহ করে একটি বৈধ মিউজিক লিঙ্ক দিন!", "warning");
+        return;
+      }
+
+      try {
+        await db.collection("settings").doc("siteConfig").set({ musicUrl: songUrl }, { merge: true });
+        siteConfig.musicUrl = songUrl;
+        isMusicPlaying = true;
+        playCustomOrSynthAudio();
+        updateMusicUI(true);
+        statusEl.textContent = `সফল! ডিরেক্ট মিউজিক লিঙ্ক সেভ হয়েছে এবং বাজছে।`;
+        showToast("মিউজিক লিঙ্ক সফলভাবে সেভ হয়েছে!", "success");
+      } catch (err) {
+        showToast("লিঙ্ক সেভ করতে সমস্যা হয়েছে: " + err.message, "error");
+      }
+    }
+
+    function closeModal(modalId) {
+      document.getElementById(modalId).classList.add("hidden");
+    }
+
+    function escapeHTML(str) {
+      if (!str) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      listenToSiteConfig();
+    });
+  </script>
+</body>
+</html>
